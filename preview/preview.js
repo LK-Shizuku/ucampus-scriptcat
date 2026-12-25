@@ -258,6 +258,7 @@
     tts_custom_url: "",
     auto_submit: true,
     video_playback_rate: 2,
+    task_interval_seconds: 30,
     exclude_ungraded: false,
     vocab_record_enabled: true
   };
@@ -781,6 +782,8 @@
   var SETUP_STORAGE_KEY = "unipus.setup.v1";
   var SETUP_HOST_ID = "unipus-setup-host";
   var SETUP_DONE_VALUE = { done: true, version: 1 };
+  var SETUP_DONE_LOCAL_KEY = "unipus.scriptcat.setup.done";
+  var SETUP_DONE_COOKIE = "unipus_scriptcat_setup_done";
   var AI_PROVIDER_PRESETS = [
     { id: "deepseek", label: "DeepSeek", baseUrl: "https://api.deepseek.com/v1", model: "deepseek-chat" },
     {
@@ -909,6 +912,40 @@
     if (text !== void 0) element.textContent = text;
     return element;
   }
+  function hasPersistedDoneMarker(win, storageKey) {
+    try {
+      if (gmGetValue(storageKey, null)) return true;
+    } catch {
+    }
+    try {
+      if (win?.localStorage?.getItem(SETUP_DONE_LOCAL_KEY) === "1") return true;
+    } catch {
+    }
+    try {
+      const cookie = String(win?.document?.cookie ?? "");
+      if (cookie.split(";").some((part) => part.trim().startsWith(`${SETUP_DONE_COOKIE}=`))) {
+        return true;
+      }
+    } catch {
+    }
+    return false;
+  }
+  function persistDoneMarker(win, storageKey) {
+    try {
+      gmSetValue(storageKey, { ...SETUP_DONE_VALUE, doneAt: Date.now() });
+    } catch {
+    }
+    try {
+      win?.localStorage?.setItem(SETUP_DONE_LOCAL_KEY, "1");
+    } catch {
+    }
+    try {
+      if (win?.document) {
+        win.document.cookie = `${SETUP_DONE_COOKIE}=1; domain=.unipus.cn; path=/; max-age=31536000; SameSite=Lax`;
+      }
+    } catch {
+    }
+  }
   var SetupWizard = class {
     _runner;
     _win;
@@ -926,6 +963,7 @@
     _autoSubmitInput = null;
     _autoScanInput = null;
     _speedSelect = null;
+    _taskIntervalInput = null;
     _statusBox = null;
     _keyToggle = null;
     _actionButtons = [];
@@ -934,6 +972,7 @@
     _menuRegistered = false;
     _finishTimer = null;
     _lastFocus = null;
+    _eligible = false;
     constructor(options) {
       this._runner = options.runner;
       this._win = resolveWin(options.win);
@@ -945,8 +984,7 @@
       } catch {
         return;
       }
-      this._build();
-      this._win.addEventListener("keydown", this._onKeyDown);
+      this._eligible = true;
     }
     get mounted() {
       return Boolean(this._host);
@@ -967,21 +1005,20 @@
     }
     /** 首次使用（无配置且从未完成过向导）时自动弹出。 */
     openIfFirstRun() {
-      if (!this._host) return false;
+      if (!this._eligible || !this._win || !this._doc) return false;
+      if (hasPersistedDoneMarker(this._win, this._storageKey)) return false;
       const config2 = this._runner.snapshot().config;
-      if (gmGetValue(this._storageKey, null)) return false;
       if (isAiConfigured(config2)) {
-        try {
-          gmSetValue(this._storageKey, SETUP_DONE_VALUE);
-        } catch {
-        }
+        persistDoneMarker(this._win, this._storageKey);
         return false;
       }
       this.open();
       return true;
     }
     open() {
-      if (!this._host || !this._doc) return;
+      if (!this._eligible || !this._win || !this._doc) return;
+      this._ensureMounted();
+      if (!this._host) return;
       if (this._finishTimer !== null) {
         clearTimeout(this._finishTimer);
         this._finishTimer = null;
@@ -998,6 +1035,12 @@
       } catch {
         focusTarget?.focus();
       }
+    }
+    _ensureMounted() {
+      if (this._host) return;
+      if (!this._eligible || !this._win || !this._doc) return;
+      this._build();
+      this._win.addEventListener("keydown", this._onKeyDown);
     }
     close() {
       if (this._busy) return;
@@ -1248,6 +1291,30 @@
       speedWrap.appendChild(speedLabel);
       speedWrap.appendChild(speed);
       section.appendChild(speedWrap);
+      const intervalWrap = createEl(doc, "div", "ucs-speed-row");
+      const intervalLabel = createEl(doc, "label", "ucs-label", "\u4EFB\u52A1\u95F4\u9694\u7B49\u5F85\uFF08\u79D2\uFF09");
+      const interval = doc.createElement("input");
+      interval.id = "ucs-task-interval";
+      interval.className = "ucs-input ucs-interval-input";
+      interval.type = "number";
+      interval.min = "0";
+      interval.max = "600";
+      interval.step = "5";
+      interval.inputMode = "numeric";
+      interval.value = "30";
+      this._taskIntervalInput = interval;
+      intervalLabel.htmlFor = "ucs-task-interval";
+      intervalWrap.appendChild(intervalLabel);
+      intervalWrap.appendChild(interval);
+      section.appendChild(intervalWrap);
+      section.appendChild(
+        createEl(
+          doc,
+          "p",
+          "ucs-field-hint ucs-interval-hint",
+          "\u6BCF\u9879\u4EFB\u52A1 / \u91CD\u505A\u524D\u968F\u673A\u7B49\u5F85\u7EA6 0.8\u20131.3 \u500D\uFF0C\u9ED8\u8BA4 30 \u79D2\uFF1B\u5EFA\u8BAE 25\u201360 \u79D2\uFF0C0 \u8868\u793A\u5173\u95ED\u3002"
+        )
+      );
       return section;
     }
     _buildStatus() {
@@ -1319,6 +1386,11 @@
         const raw = String(config2.video_playback_rate ?? 2);
         this._speedSelect.value = SPEED_OPTIONS.includes(raw) ? raw : "2";
       }
+      if (this._taskIntervalInput) {
+        const raw = Number(config2.task_interval_seconds ?? 30);
+        const safe = Number.isFinite(raw) ? Math.min(600, Math.max(0, raw)) : 30;
+        this._taskIntervalInput.value = String(Math.round(safe));
+      }
     }
     _updateTokenHint(kind) {
       if (!this._tokenHint) return;
@@ -1371,7 +1443,8 @@
         this._tokenInput,
         this._autoSubmitInput,
         this._autoScanInput,
-        this._speedSelect
+        this._speedSelect,
+        this._taskIntervalInput
       ]) {
         if (control) control.disabled = busy;
       }
@@ -1528,12 +1601,21 @@
       }
       const speedRaw = Number(this._speedSelect?.value ?? 2);
       const speed = SPEED_OPTIONS.includes(String(speedRaw)) ? speedRaw : 2;
+      const intervalText = String(this._taskIntervalInput?.value ?? "").trim();
+      const intervalRaw = intervalText === "" ? 30 : Number(intervalText);
+      if (!Number.isFinite(intervalRaw) || intervalRaw < 0 || intervalRaw > 600) {
+        this._taskIntervalInput?.focus();
+        this._setStatus("\u4EFB\u52A1\u95F4\u9694\u7B49\u5F85\u9700\u586B\u5199 0\u2013600 \u4E4B\u95F4\u7684\u79D2\u6570\uFF08\u5EFA\u8BAE 30 \u79D2\uFF09", "error");
+        return;
+      }
+      const taskIntervalSeconds = Math.round(intervalRaw);
       const partial = {
         base_url: values.baseUrl,
         api_key: values.apiKey,
         model: values.model,
         auto_submit: this._autoSubmitInput?.checked !== false,
         video_playback_rate: speed,
+        task_interval_seconds: taskIntervalSeconds,
         // 用户明确要求由接入的 AI 答题，默认关闭上游的“官方答案接口优先”
         answer_api_enabled: false
       };
@@ -1553,10 +1635,7 @@
         this._setStatus(result.error ?? "\u914D\u7F6E\u4FDD\u5B58\u5931\u8D25\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5", "error");
         return;
       }
-      try {
-        gmSetValue(this._storageKey, { ...SETUP_DONE_VALUE, doneAt: Date.now() });
-      } catch {
-      }
+      persistDoneMarker(this._win, this._storageKey);
       if (!withTest) {
         this._setBusy(false);
         this._finishAfterSave();
@@ -1605,6 +1684,9 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
+
+/* :host 上的 all: initial 可能盖过浏览器默认的 [hidden] 规则，这里显式兜底。 */
+:host([hidden]) { display: none !important; }
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -1812,6 +1894,15 @@ button, input, select { font: inherit; color: inherit; }
   margin-top: 2px;
   border-top: 1px solid #e7ebf3;
 }
+.ucs-interval-input {
+  width: 88px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 9px;
+  text-align: center;
+  font-size: 12px;
+}
+.ucs-interval-hint { margin: -4px 2px 2px; }
 
 .ucs-status {
   padding: 9px 12px;

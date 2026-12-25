@@ -316,6 +316,13 @@ function validateFormConfig(config: UserConfig): string {
   ) {
     return '视频倍速必须在 0.25–4 之间';
   }
+  if (
+    !Number.isFinite(config.task_interval_seconds) ||
+    config.task_interval_seconds < 0 ||
+    config.task_interval_seconds > 600
+  ) {
+    return '任务间隔等待必须在 0–600 秒之间';
+  }
   const host = String(config.answer_api_host ?? '').trim();
   if (host) {
     try {
@@ -1786,7 +1793,7 @@ export class WorkbenchUI {
 
   private _buildThresholdsVideoGroup(): HTMLElement {
     const folded = this._foldGroup(
-      '重做阈值与视频倍速',
+      '重做阈值、视频倍速与风控等待',
       'thresholds-video',
       '',
     );
@@ -1810,6 +1817,13 @@ export class WorkbenchUI {
       'video_playback_rate',
       this._textInput('video_playback_rate', 'number'),
       { hint: '0.25–4 倍速' },
+    );
+    this._field(
+      folded.body,
+      '任务间隔等待 (秒)',
+      'task_interval_seconds',
+      this._textInput('task_interval_seconds', 'number'),
+      { hint: '每项任务 / 重做前随机等待约 0.8–1.3 倍，默认 30 秒；0 关闭' },
     );
     return folded.details;
   }
@@ -2746,9 +2760,11 @@ export class WorkbenchUI {
     if (this._thresholdBadge) {
       const score = Number(config.score_threshold);
       const rate = Number(config.video_playback_rate);
+      const interval = Number(config.task_interval_seconds);
       const parts = [
         Number.isFinite(score) ? `${score} 分` : '',
         Number.isFinite(rate) ? `${rate}×` : '',
+        Number.isFinite(interval) && interval > 0 ? `间隔 ${interval}s` : '',
       ].filter(Boolean);
       this._thresholdBadge.textContent = parts.join(' · ');
       this._thresholdBadge.hidden = !parts.length;

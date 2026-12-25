@@ -276,6 +276,7 @@ export class SetupWizard {
   private _autoSubmitInput: HTMLInputElement | null = null;
   private _autoScanInput: HTMLInputElement | null = null;
   private _speedSelect: HTMLSelectElement | null = null;
+  private _taskIntervalInput: HTMLInputElement | null = null;
   private _statusBox: HTMLElement | null = null;
   private _keyToggle: HTMLButtonElement | null = null;
   private _actionButtons: HTMLButtonElement[] = [];
@@ -660,6 +661,31 @@ export class SetupWizard {
     speedWrap.appendChild(speed);
     section.appendChild(speedWrap);
 
+    const intervalWrap = createEl(doc, 'div', 'ucs-speed-row');
+    const intervalLabel = createEl(doc, 'label', 'ucs-label', '任务间隔等待（秒）');
+    const interval = doc.createElement('input');
+    interval.id = 'ucs-task-interval';
+    interval.className = 'ucs-input ucs-interval-input';
+    interval.type = 'number';
+    interval.min = '0';
+    interval.max = '600';
+    interval.step = '5';
+    interval.inputMode = 'numeric';
+    interval.value = '30';
+    this._taskIntervalInput = interval;
+    intervalLabel.htmlFor = 'ucs-task-interval';
+    intervalWrap.appendChild(intervalLabel);
+    intervalWrap.appendChild(interval);
+    section.appendChild(intervalWrap);
+    section.appendChild(
+      createEl(
+        doc,
+        'p',
+        'ucs-field-hint ucs-interval-hint',
+        '每项任务 / 重做前随机等待约 0.8–1.3 倍，默认 30 秒；建议 25–60 秒，0 表示关闭。',
+      ),
+    );
+
     return section;
   }
 
@@ -747,6 +773,11 @@ export class SetupWizard {
       const raw = String(config.video_playback_rate ?? 2);
       this._speedSelect.value = (SPEED_OPTIONS as readonly string[]).includes(raw) ? raw : '2';
     }
+    if (this._taskIntervalInput) {
+      const raw = Number(config.task_interval_seconds ?? 30);
+      const safe = Number.isFinite(raw) ? Math.min(600, Math.max(0, raw)) : 30;
+      this._taskIntervalInput.value = String(Math.round(safe));
+    }
   }
 
   private _updateTokenHint(kind: 'live' | 'saved' | 'missing' | 'manual' | 'copied'): void {
@@ -804,6 +835,7 @@ export class SetupWizard {
       this._autoSubmitInput,
       this._autoScanInput,
       this._speedSelect,
+      this._taskIntervalInput,
     ]) {
       if (control) control.disabled = busy;
     }
@@ -979,6 +1011,14 @@ export class SetupWizard {
     const speed = SPEED_OPTIONS.includes(String(speedRaw) as (typeof SPEED_OPTIONS)[number])
       ? speedRaw
       : 2;
+    const intervalText = String(this._taskIntervalInput?.value ?? '').trim();
+    const intervalRaw = intervalText === '' ? 30 : Number(intervalText);
+    if (!Number.isFinite(intervalRaw) || intervalRaw < 0 || intervalRaw > 600) {
+      this._taskIntervalInput?.focus();
+      this._setStatus('任务间隔等待需填写 0–600 之间的秒数（建议 30 秒）', 'error');
+      return;
+    }
+    const taskIntervalSeconds = Math.round(intervalRaw);
 
     const partial: Partial<UserConfig> = {
       base_url: values.baseUrl,
@@ -986,6 +1026,7 @@ export class SetupWizard {
       model: values.model,
       auto_submit: this._autoSubmitInput?.checked !== false,
       video_playback_rate: speed,
+      task_interval_seconds: taskIntervalSeconds,
       // 用户明确要求由接入的 AI 答题，默认关闭上游的“官方答案接口优先”
       answer_api_enabled: false,
     };
@@ -1271,6 +1312,15 @@ button, input, select { font: inherit; color: inherit; }
   margin-top: 2px;
   border-top: 1px solid #e7ebf3;
 }
+.ucs-interval-input {
+  width: 88px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 9px;
+  text-align: center;
+  font-size: 12px;
+}
+.ucs-interval-hint { margin: -4px 2px 2px; }
 
 .ucs-status {
   padding: 9px 12px;

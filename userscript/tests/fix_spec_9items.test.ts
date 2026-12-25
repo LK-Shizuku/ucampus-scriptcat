@@ -46,7 +46,7 @@ function fakeClock(start = 0): {
 }
 
 function baseConfig(extra: Record<string, unknown> = {}): typeof DEFAULT_CONFIG {
-  return { ...DEFAULT_CONFIG, ...extra } as typeof DEFAULT_CONFIG;
+  return { ...DEFAULT_CONFIG, task_interval_seconds: 0, ...extra } as typeof DEFAULT_CONFIG;
 }
 
 function logs(): { text: string[]; hook: (message: string) => void } {

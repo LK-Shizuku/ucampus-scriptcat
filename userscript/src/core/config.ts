@@ -48,6 +48,7 @@ export const DEFAULT_CONFIG: UserConfig = {
   tts_custom_url: '',
   auto_submit: true,
   video_playback_rate: 2,
+  task_interval_seconds: 30,
   exclude_ungraded: false,
   vocab_record_enabled: true,
 };
@@ -109,6 +110,11 @@ export function validateConfig(raw: unknown): UserConfig {
 
   const playbackRaw = asNumber(data.video_playback_rate, DEFAULT_CONFIG.video_playback_rate);
   const playbackRate = Math.min(4, Math.max(0.25, playbackRaw > 0 ? playbackRaw : DEFAULT_CONFIG.video_playback_rate));
+  const taskIntervalRaw = asNumber(
+    data.task_interval_seconds,
+    DEFAULT_CONFIG.task_interval_seconds,
+  );
+  const taskIntervalSeconds = Math.min(600, Math.max(0, taskIntervalRaw));
 
   return {
     api_key: asString(data.api_key, DEFAULT_CONFIG.api_key),
@@ -159,6 +165,7 @@ export function validateConfig(raw: unknown): UserConfig {
     tts_custom_url: asString(data.tts_custom_url, DEFAULT_CONFIG.tts_custom_url),
     auto_submit: truthy(data.auto_submit ?? DEFAULT_CONFIG.auto_submit, DEFAULT_CONFIG.auto_submit),
     video_playback_rate: playbackRate,
+    task_interval_seconds: taskIntervalSeconds,
     exclude_ungraded: truthy(
       data.exclude_ungraded ?? DEFAULT_CONFIG.exclude_ungraded,
       DEFAULT_CONFIG.exclude_ungraded,

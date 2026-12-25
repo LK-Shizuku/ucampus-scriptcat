@@ -98,6 +98,7 @@ export type RunnerStatus =
   | '正在扫描'
   | '正在处理'
   | '正在停止'
+  | '等待冷却'
   | '已停止'
   | '需要检查'
   | '等待登录';
@@ -2216,6 +2217,70 @@ export class AppRunner {
     }
   }
 
+  /** 任务间 / 重做前的风控冷却毫秒数：基准 × 随机 0.8–1.3，默认基准 30 秒。 */
+  private _nextCooldownMs(multiplier = 1): number {
+    const base = Number(this._config.task_interval_seconds ?? 30);
+    if (!Number.isFinite(base) || base <= 0) return 0;
+    const scale = Math.max(0.1, Number(multiplier) || 1);
+    const jitter = 0.8 + Math.random() * 0.5;
+    return Math.max(1000, Math.round(base * scale * jitter * 1000));
+  }
+
+  /**
+   * 风控保护等待：分片 sleep，期间保持「等待冷却」状态并允许用户随时停止。
+   * 返回 true 表示完整等待结束；false 表示被停止 / 页面销毁 / 会话已结束打断。
+   */
+  private async _waitRiskCooldown(
+    signal: AbortSignal | undefined,
+    nextLabel: string,
+    multiplier = 1,
+  ): Promise<boolean> {
+    const totalMs = this._nextCooldownMs(multiplier);
+    if (totalMs <= 0) return true;
+    const totalSec = Math.max(1, Math.ceil(totalMs / 1000));
+    const prevStatus = this._status;
+    let remainingMs = totalMs;
+    let nextNoticeAtMs = 15000;
+    this._status = '等待冷却';
+    this._logger.info(
+      `风控保护：等待约 ${totalSec} 秒后继续${nextLabel}（可在设置里调整“任务间隔等待”）…`,
+    );
+    this.notify();
+    try {
+      while (true) {
+        if (
+          this._disposed ||
+          this._stopRequested ||
+          signal?.aborted ||
+          !this._session.running
+        ) {
+          return false;
+        }
+        if (remainingMs <= 0) return true;
+        const slice = Math.min(remainingMs, 1000);
+        await this._sleepFn(slice);
+        remainingMs -= slice;
+        if (
+          this._disposed ||
+          this._stopRequested ||
+          signal?.aborted ||
+          !this._session.running
+        ) {
+          return false;
+        }
+        const elapsed = totalMs - remainingMs;
+        if (elapsed >= nextNoticeAtMs && remainingMs > 1000) {
+          const remainSec = Math.ceil(remainingMs / 1000);
+          this._logger.info(`风控保护：还需等待约 ${remainSec} 秒…`);
+          nextNoticeAtMs += 15000;
+        }
+      }
+    } finally {
+      if (this._status === '等待冷却') this._status = prevStatus;
+      this.notify();
+    }
+  }
+
   private async _runActiveBatchTask(): Promise<void> {
     const task = this._activeTask();
     if (!task) {
@@ -2308,6 +2373,19 @@ export class AppRunner {
         // 低分重做已经主动跳回目录，不能再触发一次 `_continueAfterTask` 导航。
         this._retryNavigationPending = false;
         return;
+      }
+      // 风控保护：只有确实还有下一项任务时才等待，最后一项不会白白等一轮。
+      if (this._nextBatchTask()) {
+        const ready = await this._waitRiskCooldown(signal, '下一项任务');
+        if (!ready || signal?.aborted || this._stopRequested || this._disposed) {
+          if (this._operation) {
+            this._operation = null;
+            this._status = '已停止';
+            this._stopHeartbeat();
+          }
+          this.notify();
+          return;
+        }
       }
       this._continueAfterTask();
     }
@@ -2430,6 +2508,22 @@ export class AppRunner {
             return;
           }
           this._logger.info(`返回课程目录重新进入该任务重做：${directoryUrl}`);
+          // 重做比普通切换更容易撞限流：按基准等待的 1.5 倍做一次风控冷却。
+          const readyToRetry = await this._waitRiskCooldown(signal, '重做', 1.5);
+          if (
+            !readyToRetry ||
+            signal?.aborted ||
+            this._stopRequested ||
+            this._disposed
+          ) {
+            if (this._operation) {
+              this._operation = null;
+              this._status = '已停止';
+              this._stopHeartbeat();
+            }
+            this.notify();
+            return;
+          }
           this._operation = null;
           this._abort = null;
           this._retryNavigationPending = true;

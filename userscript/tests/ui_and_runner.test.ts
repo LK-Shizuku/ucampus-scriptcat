@@ -143,6 +143,8 @@ function makeConfig(partial: Partial<UserConfig> = {}): UserConfig {
     base_url: 'https://api.test/v1',
     api_key: 'sk-test',
     model: 'test-model',
+    // 测试默认关闭风控等待，避免每个批量用例都要真实等待 30 秒
+    task_interval_seconds: 0,
     ...partial,
   };
 }
@@ -4452,6 +4454,118 @@ describe('AppRunner', () => {
     expect(visited).toHaveLength(3);
     expect(finalRunner.snapshot().status).toBe('就绪');
     finalRunner.dispose();
+  });
+
+  it('waits randomized risk-control cooldown between batch tasks', async () => {
+    const session = new SessionStore({ now: () => 1000 });
+    session.setTasks([
+      makeTask({ id: 'task-0', l1_title: 'Task A', status: 'todo', is_scored: true }),
+      makeTask({ id: 'task-1', l1_title: 'Task B', status: 'todo', is_scored: true }),
+    ]);
+    session.setSelection(['task-0', 'task-1'], true);
+    session.startBatch('https://ucloud.unipus.cn/app/cmgt/resource-detail/1');
+    session.setActiveTask('task-0', 0, '');
+    session.save();
+
+    const { win, doc } = createWindow(
+      '<!doctype html><html><body><div class="analysis">正确答案 A</div></body></html>',
+      'https://ucontent.unipus.cn/pc.html?courseResourceId=555#/course-v2:abc',
+    );
+    const visited: string[] = [];
+    let slept = 0;
+    const orchestrator = new FakeOrchestrator({
+      v2: [{ outcome: 'done', score: 95, question_types: ['SINGLE_CHOICE'] }],
+    });
+    const runner = new AppRunner({
+      win,
+      doc,
+      config: makeConfig({ task_interval_seconds: 10 }),
+      session,
+      tabId: 'tab-a',
+      navigate: (url) => visited.push(url),
+      orchestratorFactory: () => orchestrator,
+      heartbeatMs: 0,
+      relayPollMs: 0,
+      playerReadyDelayMs: 0,
+      sleepFn: async (ms) => {
+        slept += ms;
+      },
+    });
+    await runner.onPageReady();
+
+    expect(orchestrator.v2Calls).toBe(1);
+    // 10 秒基准 × 随机 0.8–1.3 = 8–13 秒
+    expect(slept).toBeGreaterThanOrEqual(8000);
+    expect(slept).toBeLessThanOrEqual(13000);
+    expect(visited).toEqual(['https://ucloud.unipus.cn/app/cmgt/resource-detail/1']);
+    expect(session.state.selectedIds).toEqual(['task-1']);
+    expect(
+      runner
+        .snapshot()
+        .logs.some(
+          (entry) => entry.message.includes('风控保护：等待约') && entry.message.includes('下一项任务'),
+        ),
+    ).toBe(true);
+    runner.dispose();
+  });
+
+  it('waits a 1.5x cooldown before navigating back to retry a low-score task', async () => {
+    const session = new SessionStore({ now: () => 1000 });
+    session.setTasks([
+      makeTask({ id: 'task-0', l1_title: 'Low score', status: 'todo', is_scored: true }),
+    ]);
+    session.setSelection(['task-0'], true);
+    session.startBatch('https://ucloud.unipus.cn/app/cmgt/resource-detail/1');
+    session.setActiveTask('task-0', 0, '');
+    session.save();
+
+    const { win, doc } = createWindow(
+      '<!doctype html><html><body><div class="analysis">正确答案 A</div></body></html>',
+      'https://ucontent.unipus.cn/pc.html?courseResourceId=555#/course-v2:abc',
+    );
+    const visited: string[] = [];
+    let slept = 0;
+    const low = new FakeOrchestrator({
+      v2: [{ outcome: 'done', score: 60, question_types: ['SINGLE_CHOICE'] }],
+    });
+    const runner = new AppRunner({
+      win,
+      doc,
+      config: makeConfig({ task_interval_seconds: 10 }),
+      session,
+      tabId: 'tab-a',
+      navigate: (url) => visited.push(url),
+      orchestratorFactory: () => low,
+      heartbeatMs: 0,
+      relayPollMs: 0,
+      playerReadyDelayMs: 0,
+      sleepFn: async (ms) => {
+        slept += ms;
+      },
+    });
+    await runner.onPageReady();
+
+    expect(low.v2Calls).toBe(1);
+    // 10 秒基准 × 1.5（重做）× 0.8–1.3 = 12–19.5 秒
+    expect(slept).toBeGreaterThanOrEqual(12000);
+    expect(slept).toBeLessThanOrEqual(20000);
+    expect(session.state.activeTaskRetries).toBe(1);
+    expect(visited).toEqual(['https://ucloud.unipus.cn/app/cmgt/resource-detail/1']);
+    expect(
+      runner
+        .snapshot()
+        .logs.some(
+          (entry) => entry.message.includes('风控保护：等待约') && entry.message.includes('重做'),
+        ),
+    ).toBe(true);
+    runner.dispose();
+  });
+
+  it('validates task interval bounds and defaults to 30 seconds', () => {
+    expect(DEFAULT_CONFIG.task_interval_seconds).toBe(30);
+    expect(validateConfig({ ...DEFAULT_CONFIG, task_interval_seconds: -5 }).task_interval_seconds).toBe(0);
+    expect(validateConfig({ ...DEFAULT_CONFIG, task_interval_seconds: 9999 }).task_interval_seconds).toBe(600);
+    expect(validateConfig({ ...DEFAULT_CONFIG, task_interval_seconds: 45 }).task_interval_seconds).toBe(45);
   });
 
   it('polls delayed record scores before judging retry', async () => {

@@ -1,6 +1,6 @@
 {
   "name": "ucampus-scriptcat-helper-userscript",
-  "version": "1.0.0-scriptcat.3",
+  "version": "1.0.0-scriptcat.4",
   "private": true,
   "type": "module",
   "description": "U校园智能助手（ScriptCat 向导版）— 首次配置向导 + 视频/答题自动化，基于 UnipusAI-Helper userscript",

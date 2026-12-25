@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         U校园智能助手（ScriptCat 向导版）
 // @namespace    https://github.com/YSJohnson/UnipusAI-Helper#scriptcat-wizard
-// @version      1.0.0-scriptcat.3
+// @version      1.0.0-scriptcat.4
 // @description  U校园学习助手（ScriptCat 向导版）：首次弹窗配置 AI Token 与 U校园登录态；自动播放课程视频、AI 生成答案并自动填写提交，支持 course-v2/v3、全题型、悬浮工作台与学习进度。
 // @author       YSJohnson 等（UnipusAI-Helper）；ScriptCat 向导化改造
 // @license      AGPL-3.0-or-later
@@ -4605,6 +4605,7 @@ ${question?.text ?? ""}`;
     tts_custom_url: "",
     auto_submit: true,
     video_playback_rate: 2,
+    task_interval_seconds: 30,
     exclude_ungraded: false,
     vocab_record_enabled: true
   };
@@ -4644,6 +4645,11 @@ ${question?.text ?? ""}`;
     const maxTokens = maxTokensRaw > 0 ? Math.trunc(maxTokensRaw) : DEFAULT_CONFIG.max_tokens;
     const playbackRaw = asNumber(data.video_playback_rate, DEFAULT_CONFIG.video_playback_rate);
     const playbackRate = Math.min(4, Math.max(0.25, playbackRaw > 0 ? playbackRaw : DEFAULT_CONFIG.video_playback_rate));
+    const taskIntervalRaw = asNumber(
+      data.task_interval_seconds,
+      DEFAULT_CONFIG.task_interval_seconds
+    );
+    const taskIntervalSeconds = Math.min(600, Math.max(0, taskIntervalRaw));
     return {
       api_key: asString(data.api_key, DEFAULT_CONFIG.api_key),
       base_url: asString(data.base_url, DEFAULT_CONFIG.base_url),
@@ -4690,6 +4696,7 @@ ${question?.text ?? ""}`;
       tts_custom_url: asString(data.tts_custom_url, DEFAULT_CONFIG.tts_custom_url),
       auto_submit: truthy(data.auto_submit ?? DEFAULT_CONFIG.auto_submit, DEFAULT_CONFIG.auto_submit),
       video_playback_rate: playbackRate,
+      task_interval_seconds: taskIntervalSeconds,
       exclude_ungraded: truthy(
         data.exclude_ungraded ?? DEFAULT_CONFIG.exclude_ungraded,
         DEFAULT_CONFIG.exclude_ungraded
@@ -25453,7 +25460,7 @@ ${q.text}`;
   }
   function defaultVersion() {
     try {
-      return true ? "1.0.0-scriptcat.3" : "1.0.0-rc.1";
+      return true ? "1.0.0-scriptcat.4" : "1.0.0-rc.1";
     } catch {
       return "1.0.0-rc.1";
     }
@@ -26958,6 +26965,54 @@ ${q.text}`;
         this._relayTimer = null;
       }
     }
+    /** 任务间 / 重做前的风控冷却毫秒数：基准 × 随机 0.8–1.3，默认基准 30 秒。 */
+    _nextCooldownMs(multiplier = 1) {
+      const base = Number(this._config.task_interval_seconds ?? 30);
+      if (!Number.isFinite(base) || base <= 0) return 0;
+      const scale = Math.max(0.1, Number(multiplier) || 1);
+      const jitter = 0.8 + Math.random() * 0.5;
+      return Math.max(1e3, Math.round(base * scale * jitter * 1e3));
+    }
+    /**
+     * 风控保护等待：分片 sleep，期间保持「等待冷却」状态并允许用户随时停止。
+     * 返回 true 表示完整等待结束；false 表示被停止 / 页面销毁 / 会话已结束打断。
+     */
+    async _waitRiskCooldown(signal, nextLabel, multiplier = 1) {
+      const totalMs = this._nextCooldownMs(multiplier);
+      if (totalMs <= 0) return true;
+      const totalSec = Math.max(1, Math.ceil(totalMs / 1e3));
+      const prevStatus = this._status;
+      let remainingMs = totalMs;
+      let nextNoticeAtMs = 15e3;
+      this._status = "等待冷却";
+      this._logger.info(
+        `风控保护：等待约 ${totalSec} 秒后继续${nextLabel}（可在设置里调整“任务间隔等待”）…`
+      );
+      this.notify();
+      try {
+        while (true) {
+          if (this._disposed || this._stopRequested || signal?.aborted || !this._session.running) {
+            return false;
+          }
+          if (remainingMs <= 0) return true;
+          const slice = Math.min(remainingMs, 1e3);
+          await this._sleepFn(slice);
+          remainingMs -= slice;
+          if (this._disposed || this._stopRequested || signal?.aborted || !this._session.running) {
+            return false;
+          }
+          const elapsed = totalMs - remainingMs;
+          if (elapsed >= nextNoticeAtMs && remainingMs > 1e3) {
+            const remainSec = Math.ceil(remainingMs / 1e3);
+            this._logger.info(`风控保护：还需等待约 ${remainSec} 秒…`);
+            nextNoticeAtMs += 15e3;
+          }
+        }
+      } finally {
+        if (this._status === "等待冷却") this._status = prevStatus;
+        this.notify();
+      }
+    }
     async _runActiveBatchTask() {
       const task = this._activeTask();
       if (!task) {
@@ -27039,6 +27094,18 @@ ${q.text}`;
         if (this._retryNavigationPending) {
           this._retryNavigationPending = false;
           return;
+        }
+        if (this._nextBatchTask()) {
+          const ready = await this._waitRiskCooldown(signal, "下一项任务");
+          if (!ready || signal?.aborted || this._stopRequested || this._disposed) {
+            if (this._operation) {
+              this._operation = null;
+              this._status = "已停止";
+              this._stopHeartbeat();
+            }
+            this.notify();
+            return;
+          }
         }
         this._continueAfterTask();
       }
@@ -27133,6 +27200,16 @@ ${q.text}`;
               return;
             }
             this._logger.info(`返回课程目录重新进入该任务重做：${directoryUrl}`);
+            const readyToRetry = await this._waitRiskCooldown(signal, "重做", 1.5);
+            if (!readyToRetry || signal?.aborted || this._stopRequested || this._disposed) {
+              if (this._operation) {
+                this._operation = null;
+                this._status = "已停止";
+                this._stopHeartbeat();
+              }
+              this.notify();
+              return;
+            }
             this._operation = null;
             this._abort = null;
             this._retryNavigationPending = true;
@@ -28973,6 +29050,7 @@ ${q.text}`;
     _autoSubmitInput = null;
     _autoScanInput = null;
     _speedSelect = null;
+    _taskIntervalInput = null;
     _statusBox = null;
     _keyToggle = null;
     _actionButtons = [];
@@ -29300,6 +29378,30 @@ ${q.text}`;
       speedWrap.appendChild(speedLabel);
       speedWrap.appendChild(speed);
       section.appendChild(speedWrap);
+      const intervalWrap = createEl(doc, "div", "ucs-speed-row");
+      const intervalLabel = createEl(doc, "label", "ucs-label", "任务间隔等待（秒）");
+      const interval = doc.createElement("input");
+      interval.id = "ucs-task-interval";
+      interval.className = "ucs-input ucs-interval-input";
+      interval.type = "number";
+      interval.min = "0";
+      interval.max = "600";
+      interval.step = "5";
+      interval.inputMode = "numeric";
+      interval.value = "30";
+      this._taskIntervalInput = interval;
+      intervalLabel.htmlFor = "ucs-task-interval";
+      intervalWrap.appendChild(intervalLabel);
+      intervalWrap.appendChild(interval);
+      section.appendChild(intervalWrap);
+      section.appendChild(
+        createEl(
+          doc,
+          "p",
+          "ucs-field-hint ucs-interval-hint",
+          "每项任务 / 重做前随机等待约 0.8–1.3 倍，默认 30 秒；建议 25–60 秒，0 表示关闭。"
+        )
+      );
       return section;
     }
     _buildStatus() {
@@ -29371,6 +29473,11 @@ ${q.text}`;
         const raw = String(config.video_playback_rate ?? 2);
         this._speedSelect.value = SPEED_OPTIONS.includes(raw) ? raw : "2";
       }
+      if (this._taskIntervalInput) {
+        const raw = Number(config.task_interval_seconds ?? 30);
+        const safe = Number.isFinite(raw) ? Math.min(600, Math.max(0, raw)) : 30;
+        this._taskIntervalInput.value = String(Math.round(safe));
+      }
     }
     _updateTokenHint(kind) {
       if (!this._tokenHint) return;
@@ -29423,7 +29530,8 @@ ${q.text}`;
         this._tokenInput,
         this._autoSubmitInput,
         this._autoScanInput,
-        this._speedSelect
+        this._speedSelect,
+        this._taskIntervalInput
       ]) {
         if (control) control.disabled = busy;
       }
@@ -29580,12 +29688,21 @@ ${q.text}`;
       }
       const speedRaw = Number(this._speedSelect?.value ?? 2);
       const speed = SPEED_OPTIONS.includes(String(speedRaw)) ? speedRaw : 2;
+      const intervalText = String(this._taskIntervalInput?.value ?? "").trim();
+      const intervalRaw = intervalText === "" ? 30 : Number(intervalText);
+      if (!Number.isFinite(intervalRaw) || intervalRaw < 0 || intervalRaw > 600) {
+        this._taskIntervalInput?.focus();
+        this._setStatus("任务间隔等待需填写 0–600 之间的秒数（建议 30 秒）", "error");
+        return;
+      }
+      const taskIntervalSeconds = Math.round(intervalRaw);
       const partial = {
         base_url: values.baseUrl,
         api_key: values.apiKey,
         model: values.model,
         auto_submit: this._autoSubmitInput?.checked !== false,
         video_playback_rate: speed,
+        task_interval_seconds: taskIntervalSeconds,
         // 用户明确要求由接入的 AI 答题，默认关闭上游的“官方答案接口优先”
         answer_api_enabled: false
       };
@@ -29864,6 +29981,15 @@ button, input, select { font: inherit; color: inherit; }
   margin-top: 2px;
   border-top: 1px solid #e7ebf3;
 }
+.ucs-interval-input {
+  width: 88px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 9px;
+  text-align: center;
+  font-size: 12px;
+}
+.ucs-interval-hint { margin: -4px 2px 2px; }
 
 .ucs-status {
   padding: 9px 12px;
@@ -32375,6 +32501,9 @@ button, input, select { font: inherit; color: inherit; }
     if (!Number.isFinite(config.video_playback_rate) || config.video_playback_rate < 0.25 || config.video_playback_rate > 4) {
       return "视频倍速必须在 0.25–4 之间";
     }
+    if (!Number.isFinite(config.task_interval_seconds) || config.task_interval_seconds < 0 || config.task_interval_seconds > 600) {
+      return "任务间隔等待必须在 0–600 秒之间";
+    }
     const host = String(config.answer_api_host ?? "").trim();
     if (host) {
       try {
@@ -33653,7 +33782,7 @@ button, input, select { font: inherit; color: inherit; }
     }
     _buildThresholdsVideoGroup() {
       const folded = this._foldGroup(
-        "重做阈值与视频倍速",
+        "重做阈值、视频倍速与风控等待",
         "thresholds-video",
         ""
       );
@@ -33677,6 +33806,13 @@ button, input, select { font: inherit; color: inherit; }
         "video_playback_rate",
         this._textInput("video_playback_rate", "number"),
         { hint: "0.25–4 倍速" }
+      );
+      this._field(
+        folded.body,
+        "任务间隔等待 (秒)",
+        "task_interval_seconds",
+        this._textInput("task_interval_seconds", "number"),
+        { hint: "每项任务 / 重做前随机等待约 0.8–1.3 倍，默认 30 秒；0 关闭" }
       );
       return folded.details;
     }
@@ -34472,9 +34608,11 @@ button, input, select { font: inherit; color: inherit; }
       if (this._thresholdBadge) {
         const score = Number(config.score_threshold);
         const rate = Number(config.video_playback_rate);
+        const interval = Number(config.task_interval_seconds);
         const parts = [
           Number.isFinite(score) ? `${score} 分` : "",
-          Number.isFinite(rate) ? `${rate}×` : ""
+          Number.isFinite(rate) ? `${rate}×` : "",
+          Number.isFinite(interval) && interval > 0 ? `间隔 ${interval}s` : ""
         ].filter(Boolean);
         this._thresholdBadge.textContent = parts.join(" · ");
         this._thresholdBadge.hidden = !parts.length;
@@ -35407,9 +35545,9 @@ button, input, select { font: inherit; color: inherit; }
   // userscript/src/index.ts
   var VERSION = (() => {
     try {
-      return true ? "1.0.0-scriptcat.3" : "1.0.0-scriptcat.3";
+      return true ? "1.0.0-scriptcat.4" : "1.0.0-scriptcat.4";
     } catch {
-      return "1.0.0-scriptcat.3";
+      return "1.0.0-scriptcat.4";
     }
   })();
   bootstrapDocumentStart(getPageWindow());

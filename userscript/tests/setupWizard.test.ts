@@ -203,6 +203,7 @@ describe('SetupWizard · 首次使用配置向导', () => {
     byId<HTMLInputElement>(shadow, 'ucs-model').value = ' test-model ';
     byId<HTMLInputElement>(shadow, 'ucs-campus-token').value = `Bearer ${SAMPLE_JWT}`;
     byId<HTMLSelectElement>(shadow, 'ucs-speed').value = '3';
+    byId<HTMLInputElement>(shadow, 'ucs-task-interval').value = '45';
     action(shadow, 'save').click();
     await flush();
 
@@ -214,6 +215,7 @@ describe('SetupWizard · 首次使用配置向导', () => {
       token_full: SAMPLE_JWT,
       auto_submit: true,
       video_playback_rate: 3,
+      task_interval_seconds: 45,
       answer_api_enabled: false,
     });
     expect(runner.testCalls).toBe(0);
