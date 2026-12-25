@@ -34,7 +34,7 @@ pnpm typecheck
 pnpm test
 ```
 
-当前基线：13 个测试文件、810 个测试全部通过。`bundle_smoke.test.ts` 直接执行 `dist/unipus-ai-helper.user.js`，改动源码后请先 `pnpm build` 再跑测试。
+当前基线：14 个测试文件、816 个测试全部通过。`bundle_smoke.test.ts` 直接执行 `dist/unipus-ai-helper.user.js`，改动源码后请先 `pnpm build` 再跑测试。
 
 ## 向导预览
 

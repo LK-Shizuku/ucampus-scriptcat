@@ -1698,7 +1698,13 @@ export class WorkbenchUI {
       '采样温度',
       'temperature',
       this._textInput('temperature', 'number'),
-      { hint: '0–2，越高越发散' },
+      { hint: '0–2，越高越发散；准确率优先推荐 0–0.2' },
+    );
+    this._switchRow(
+      more.body,
+      'AI 自动复核',
+      'answer_review_pass',
+      '第一轮回答后再独立复核一次，更准但耗时 / 费用约翻倍',
     );
     this._switchRow(more.body, '题目截图答题', 'screenshot', '截图辅助作答');
     group.appendChild(more.details);

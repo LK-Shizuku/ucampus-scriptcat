@@ -980,9 +980,22 @@ export interface AskOptions {
   screenshot?: Uint8Array | string | null;
   remember?: boolean;
   requireImage?: boolean;
+  /** 是否在第一次回答后追加一轮独立复核；省略时遵循配置 `answer_review_pass`。 */
+  review?: boolean;
   stopRequested?: () => boolean;
   timeout?: number;
 }
+
+const SELF_REVIEW_PROMPT = [
+  '【最终答案复核（必须执行）】',
+  '请独立复核你刚才给出的答案，逐题重新核对：',
+  '1. 题号是否与题目一一对应，有没有漏题、串题或把选项字母写错；',
+  '2. 是否看漏了 not / never / except / only 等否定或限定词，以及时间、人物、单复数、时态；',
+  '3. 是否混淆了相似选项、词形变化、固定搭配或原文中的同义替换；',
+  '4. 如果有平台判定为错误的题，确认已经按平台正确答案 / 解析改正；判定正确的题保持原答案。',
+  '如果复核后确认第一次答案正确，就保持原答案；发现错误必须修改。',
+  '只输出复核后的最终答案，格式必须与第一次回答的要求完全一致；不要解释、不要 Markdown、不要重复题目。',
+].join('\n');
 
 export interface ApiTestResult {
   ok: boolean;
@@ -1395,7 +1408,7 @@ export class OpenAICompatibleClient {
             }
           | undefined;
         const finishReason = choice?.finish_reason;
-        const answer = contentToText(choice?.message?.content ?? '').trim();
+        let answer = contentToText(choice?.message?.content ?? '').trim();
 
         if (!answer) {
           if (finishReason === 'length') {
@@ -1414,6 +1427,46 @@ export class OpenAICompatibleClient {
         }
 
         this._log(`    已收到大模型回答（${answer.length} 字）`);
+
+        // 准确率优先：再让模型独立复核一轮，只把复核后的最终答案写入历史并返回。
+        // 复核失败时保留第一次答案，不因为第二轮网络问题丢掉已经拿到的答案。
+        if (options.review !== false && this.config.answer_review_pass === true) {
+          if (stopRequested()) return null;
+          const reviewMessages: ChatMessage[] = [
+            ...messages,
+            { role: 'assistant', content: answer },
+            { role: 'user', content: SELF_REVIEW_PROMPT },
+          ];
+          this._log('    正在进行第二轮独立复核（核对题号、否定词、时态与易混选项）...');
+          try {
+            const reviewResponse = await this._post(
+              this._chatBody(reviewMessages, requestTokens),
+              timeout,
+            );
+            const reviewChoices = Array.isArray(reviewResponse.choices)
+              ? reviewResponse.choices
+              : [];
+            const reviewChoice = reviewChoices[0] as
+              | { finish_reason?: unknown; message?: { content?: unknown } }
+              | undefined;
+            const reviewed = contentToText(reviewChoice?.message?.content ?? '').trim();
+            if (reviewed) {
+              if (reviewed !== answer) {
+                this._log(
+                  `    复核完成：答案已修正（${answer.length} 字 → ${reviewed.length} 字）`,
+                );
+              } else {
+                this._log('    复核完成：答案保持不变');
+              }
+              answer = reviewed;
+            } else {
+              this._log('    复核返回空内容，沿用第一次答案');
+            }
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            this._log(`    复核请求失败，沿用第一次答案：${message.slice(0, 160)}`);
+          }
+        }
 
         if (options.remember !== false) {
           this.conversationHistory.push({ role: 'user', content: prompt });

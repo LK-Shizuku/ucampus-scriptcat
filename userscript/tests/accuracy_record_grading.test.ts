@@ -887,7 +887,7 @@ describe('config', () => {
   it('has the documented defaults', () => {
     expect(DEFAULT_CONFIG).toMatchObject({
       max_tokens: 32768,
-      temperature: 0.3,
+      temperature: 0.1,
       record_score_threshold: 70,
       score_threshold: 80,
       target_accuracy: '100',
@@ -901,6 +901,7 @@ describe('config', () => {
       tts_voice: 'alloy',
       auto_submit: true,
       video_playback_rate: 2,
+      answer_review_pass: true,
       exclude_ungraded: false,
       vocab_record_enabled: true,
     });

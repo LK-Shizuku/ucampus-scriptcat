@@ -227,7 +227,7 @@
     base_url: "",
     model: "",
     max_tokens: 32768,
-    temperature: 0.3,
+    temperature: 0.1,
     record_score_threshold: 70,
     score_threshold: 80,
     target_accuracy: "100",
@@ -259,6 +259,7 @@
     auto_submit: true,
     video_playback_rate: 2,
     task_interval_seconds: 30,
+    answer_review_pass: true,
     exclude_ungraded: false,
     vocab_record_enabled: true
   };
@@ -962,6 +963,7 @@
     _tokenHint = null;
     _autoSubmitInput = null;
     _autoScanInput = null;
+    _autoReviewInput = null;
     _speedSelect = null;
     _taskIntervalInput = null;
     _statusBox = null;
@@ -1274,6 +1276,20 @@
       autoScanRow.appendChild(autoScan);
       autoScanRow.appendChild(autoScanText);
       section.appendChild(autoScanRow);
+      const autoReviewRow = createEl(doc, "label", "ucs-check-row");
+      const autoReview = doc.createElement("input");
+      autoReview.type = "checkbox";
+      autoReview.id = "ucs-auto-review";
+      autoReview.checked = true;
+      this._autoReviewInput = autoReview;
+      const autoReviewText = createEl(doc, "span", "ucs-check-text");
+      autoReviewText.appendChild(createEl(doc, "strong", "", "AI \u81EA\u52A8\u590D\u6838"));
+      autoReviewText.appendChild(
+        createEl(doc, "small", "", "\u7B2C\u4E00\u8F6E\u56DE\u7B54\u540E\u518D\u72EC\u7ACB\u68C0\u67E5\u4E00\u904D\uFF0C\u66F4\u51C6\u4F46\u8017\u65F6\u4E0E\u8D39\u7528\u7EA6\u7FFB\u500D")
+      );
+      autoReviewRow.appendChild(autoReview);
+      autoReviewRow.appendChild(autoReviewText);
+      section.appendChild(autoReviewRow);
       const speedWrap = createEl(doc, "div", "ucs-speed-row");
       const speedLabel = createEl(doc, "label", "ucs-label", "\u89C6\u9891\u9ED8\u8BA4\u500D\u901F");
       const speed = doc.createElement("select");
@@ -1382,6 +1398,7 @@
       this._updateTokenHint(live ? "live" : savedJwt ? "saved" : "missing");
       if (this._autoSubmitInput) this._autoSubmitInput.checked = config2.auto_submit !== false;
       if (this._autoScanInput) this._autoScanInput.checked = true;
+      if (this._autoReviewInput) this._autoReviewInput.checked = config2.answer_review_pass !== false;
       if (this._speedSelect) {
         const raw = String(config2.video_playback_rate ?? 2);
         this._speedSelect.value = SPEED_OPTIONS.includes(raw) ? raw : "2";
@@ -1443,6 +1460,7 @@
         this._tokenInput,
         this._autoSubmitInput,
         this._autoScanInput,
+        this._autoReviewInput,
         this._speedSelect,
         this._taskIntervalInput
       ]) {
@@ -1614,6 +1632,7 @@
         api_key: values.apiKey,
         model: values.model,
         auto_submit: this._autoSubmitInput?.checked !== false,
+        answer_review_pass: this._autoReviewInput?.checked !== false,
         video_playback_rate: speed,
         task_interval_seconds: taskIntervalSeconds,
         // 用户明确要求由接入的 AI 答题，默认关闭上游的“官方答案接口优先”

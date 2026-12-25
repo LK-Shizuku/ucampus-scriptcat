@@ -274,6 +274,8 @@ export interface UserConfig {
   video_playback_rate: number;
   /** 批量任务之间的随机等待基准秒数（防风控；实际等待约 0.8–1.3 倍，0 关闭）。 */
   task_interval_seconds: number;
+  /** 第一次 AI 回答后再做一轮独立复核（更准，但耗时 / 费用约翻倍）。 */
+  answer_review_pass: boolean;
   exclude_ungraded: boolean;
   /** 词汇跟读题是否逐词录音；关闭时直接翻到最后一词（不录音）。 */
   vocab_record_enabled: boolean;

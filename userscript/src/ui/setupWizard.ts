@@ -275,6 +275,7 @@ export class SetupWizard {
   private _tokenHint: HTMLElement | null = null;
   private _autoSubmitInput: HTMLInputElement | null = null;
   private _autoScanInput: HTMLInputElement | null = null;
+  private _autoReviewInput: HTMLInputElement | null = null;
   private _speedSelect: HTMLSelectElement | null = null;
   private _taskIntervalInput: HTMLInputElement | null = null;
   private _statusBox: HTMLElement | null = null;
@@ -643,6 +644,21 @@ export class SetupWizard {
     autoScanRow.appendChild(autoScanText);
     section.appendChild(autoScanRow);
 
+    const autoReviewRow = createEl(doc, 'label', 'ucs-check-row');
+    const autoReview = doc.createElement('input');
+    autoReview.type = 'checkbox';
+    autoReview.id = 'ucs-auto-review';
+    autoReview.checked = true;
+    this._autoReviewInput = autoReview;
+    const autoReviewText = createEl(doc, 'span', 'ucs-check-text');
+    autoReviewText.appendChild(createEl(doc, 'strong', '', 'AI 自动复核'));
+    autoReviewText.appendChild(
+      createEl(doc, 'small', '', '第一轮回答后再独立检查一遍，更准但耗时与费用约翻倍'),
+    );
+    autoReviewRow.appendChild(autoReview);
+    autoReviewRow.appendChild(autoReviewText);
+    section.appendChild(autoReviewRow);
+
     const speedWrap = createEl(doc, 'div', 'ucs-speed-row');
     const speedLabel = createEl(doc, 'label', 'ucs-label', '视频默认倍速');
     const speed = doc.createElement('select');
@@ -769,6 +785,7 @@ export class SetupWizard {
 
     if (this._autoSubmitInput) this._autoSubmitInput.checked = config.auto_submit !== false;
     if (this._autoScanInput) this._autoScanInput.checked = true;
+    if (this._autoReviewInput) this._autoReviewInput.checked = config.answer_review_pass !== false;
     if (this._speedSelect) {
       const raw = String(config.video_playback_rate ?? 2);
       this._speedSelect.value = (SPEED_OPTIONS as readonly string[]).includes(raw) ? raw : '2';
@@ -834,6 +851,7 @@ export class SetupWizard {
       this._tokenInput,
       this._autoSubmitInput,
       this._autoScanInput,
+      this._autoReviewInput,
       this._speedSelect,
       this._taskIntervalInput,
     ]) {
@@ -1025,6 +1043,7 @@ export class SetupWizard {
       api_key: values.apiKey,
       model: values.model,
       auto_submit: this._autoSubmitInput?.checked !== false,
+      answer_review_pass: this._autoReviewInput?.checked !== false,
       video_playback_rate: speed,
       task_interval_seconds: taskIntervalSeconds,
       // 用户明确要求由接入的 AI 答题，默认关闭上游的“官方答案接口优先”

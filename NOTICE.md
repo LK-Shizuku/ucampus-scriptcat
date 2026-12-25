@@ -15,7 +15,7 @@
 1. **新增 `userscript/src/ui/setupWizard.ts`**：首次使用弹窗配置向导，包含服务商预设、AI 地址 / Token / 模型、自动抓取或手动填写 U校园 Token、自动提交开关、视频倍速、接口连通性测试、保存后自动扫描目录，以及 Shadow DOM 隔离样式。
 2. **`userscript/src/index.ts`**：在顶层窗口创建并注册向导，首次无配置时自动弹出；从页面卸载时释放向导。
 3. **`userscript/scripts/build.mjs`**：脚本名称、命名空间和描述改为“U校园智能助手（ScriptCat 向导版）”；增加 `https://unipus.cn/*` 匹配；**移除 `@downloadURL` / `@updateURL`**，防止自动更新回上游原版覆盖向导功能。
-4. **`userscript/package.json` / `package-lock.json`**：更新衍生版本名称与版本号为 `1.0.0-scriptcat.5`。
+4. **`userscript/package.json` / `package-lock.json`**：更新衍生版本名称与版本号为 `1.0.0-scriptcat.6`。
 5. **`bundle_smoke.test.ts`**：菜单数量断言由 6 改为 7，加入配置向导菜单。
 6. **新增 `preview/`、`docs/setup-wizard.png`、`README.md`、`NOTICE.md`**：本地预览、文档与署名。
 7. 向导保存时设置 `answer_api_enabled: false`，使做题默认完全走用户接入的 AI；用户可在工作台设置中重新开启。
@@ -30,6 +30,11 @@
     - `core/retryFeedback.ts`：反馈行增加【平台判定：错误/正确】与“平台正确答案”，并明确要求 AI 保持正确题不变、只改错题；
     - `solvers/v3Parser.ts` / `solvers/v2Parser.ts` / `api/aiClient.ts`：移除题干 4000/6000 字截断、选词填空 1800 字段落截断与多段全文只取首行的问题；阅读材料、长题干与上下文完整发送；v2 重做时也会重新注入当前页面的阅读材料（不再因 retryHint 跳过）。
     - 新增 `tests/attemptReview.test.ts` 并扩展 v2/v3/retryFeedback 测试。
+15. **自动复核与低温采样（v1.0.0-scriptcat.6）**：
+    - 新增配置 `answer_review_pass`（默认开启）：`api/aiClient.ts` 在第一次回答后追加一轮独立复核请求，只把复核后的最终答案写入对话历史；复核失败沿用第一次答案；
+    - 默认 `temperature` 从 0.3 调整为 0.1，并对旧配置做一次性迁移（仅迁移仍为 0.3 的配置）；
+    - 首次向导与工作台「更多模型参数」新增「AI 自动复核」开关；
+    - 新增 `tests/aiReview.test.ts` 覆盖复核成功、关闭、异常回退与温度迁移。
 
 ## 许可证与源码
 

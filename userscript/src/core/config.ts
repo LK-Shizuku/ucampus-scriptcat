@@ -10,13 +10,14 @@ import { truthy } from './py';
 import { normalizeSkipRecordMode } from './recordSkip';
 
 export const CONFIG_STORAGE_KEY = 'unipus.config.v1';
+const TEMP_MIGRATION_KEY = 'unipus.migration.v6.temperature';
 
 export const DEFAULT_CONFIG: UserConfig = {
   api_key: '',
   base_url: '',
   model: '',
   max_tokens: 32768,
-  temperature: 0.3,
+  temperature: 0.1,
   record_score_threshold: 70,
   score_threshold: 80,
   target_accuracy: '100',
@@ -49,6 +50,7 @@ export const DEFAULT_CONFIG: UserConfig = {
   auto_submit: true,
   video_playback_rate: 2,
   task_interval_seconds: 30,
+  answer_review_pass: true,
   exclude_ungraded: false,
   vocab_record_enabled: true,
 };
@@ -166,6 +168,10 @@ export function validateConfig(raw: unknown): UserConfig {
     auto_submit: truthy(data.auto_submit ?? DEFAULT_CONFIG.auto_submit, DEFAULT_CONFIG.auto_submit),
     video_playback_rate: playbackRate,
     task_interval_seconds: taskIntervalSeconds,
+    answer_review_pass: truthy(
+      data.answer_review_pass ?? DEFAULT_CONFIG.answer_review_pass,
+      DEFAULT_CONFIG.answer_review_pass,
+    ),
     exclude_ungraded: truthy(
       data.exclude_ungraded ?? DEFAULT_CONFIG.exclude_ungraded,
       DEFAULT_CONFIG.exclude_ungraded,
@@ -187,16 +193,43 @@ export function loadConfig(): UserConfig {
   if (raw === null || raw === undefined) return cloneConfig();
   if (typeof raw === 'string') {
     try {
-      return validateConfig(JSON.parse(raw));
+      return applyAccuracyMigration(validateConfig(JSON.parse(raw)));
     } catch {
       return cloneConfig();
     }
   }
   try {
-    return validateConfig(raw);
+    return applyAccuracyMigration(validateConfig(raw));
   } catch {
     return cloneConfig();
   }
+}
+
+/**
+ * v6 准确率迁移：旧版本默认 temperature=0.3，且没有自动复核字段。
+ * 只在第一次升级时把“从未改过温度”的 0.3 降为 0.1；用户自定义过的温度保持不变。
+ */
+function applyAccuracyMigration(config: UserConfig): UserConfig {
+  let alreadyMigrated = false;
+  try {
+    alreadyMigrated = Boolean(gmGetValue<boolean>(TEMP_MIGRATION_KEY, false));
+  } catch {
+    return config;
+  }
+  if (alreadyMigrated) return config;
+  try {
+    gmSetValue(TEMP_MIGRATION_KEY, true);
+  } catch {
+    // 迁移标记写失败时仍返回本次调整后的配置
+  }
+  if (Math.abs(Number(config.temperature) - 0.3) > 1e-9) return config;
+  const next: UserConfig = { ...config, temperature: 0.1 };
+  try {
+    gmSetValue(CONFIG_STORAGE_KEY, next);
+  } catch {
+    // 忽略写回失败
+  }
+  return next;
 }
 
 export function saveConfig(config: UserConfig): UserConfig {

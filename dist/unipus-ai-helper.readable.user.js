@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         U校园智能助手（ScriptCat 向导版）
 // @namespace    https://github.com/YSJohnson/UnipusAI-Helper#scriptcat-wizard
-// @version      1.0.0-scriptcat.5
+// @version      1.0.0-scriptcat.6
 // @description  U校园学习助手（ScriptCat 向导版）：首次弹窗配置 AI Token 与 U校园登录态；自动播放课程视频、AI 生成答案并自动填写提交，支持 course-v2/v3、全题型、悬浮工作台与学习进度。
 // @author       YSJohnson 等（UnipusAI-Helper）；ScriptCat 向导化改造
 // @license      AGPL-3.0-or-later
@@ -4569,12 +4569,13 @@ ${question?.text ?? ""}`;
 
   // userscript/src/core/config.ts
   var CONFIG_STORAGE_KEY = "unipus.config.v1";
+  var TEMP_MIGRATION_KEY = "unipus.migration.v6.temperature";
   var DEFAULT_CONFIG = {
     api_key: "",
     base_url: "",
     model: "",
     max_tokens: 32768,
-    temperature: 0.3,
+    temperature: 0.1,
     record_score_threshold: 70,
     score_threshold: 80,
     target_accuracy: "100",
@@ -4606,6 +4607,7 @@ ${question?.text ?? ""}`;
     auto_submit: true,
     video_playback_rate: 2,
     task_interval_seconds: 30,
+    answer_review_pass: true,
     exclude_ungraded: false,
     vocab_record_enabled: true
   };
@@ -4697,6 +4699,10 @@ ${question?.text ?? ""}`;
       auto_submit: truthy(data.auto_submit ?? DEFAULT_CONFIG.auto_submit, DEFAULT_CONFIG.auto_submit),
       video_playback_rate: playbackRate,
       task_interval_seconds: taskIntervalSeconds,
+      answer_review_pass: truthy(
+        data.answer_review_pass ?? DEFAULT_CONFIG.answer_review_pass,
+        DEFAULT_CONFIG.answer_review_pass
+      ),
       exclude_ungraded: truthy(
         data.exclude_ungraded ?? DEFAULT_CONFIG.exclude_ungraded,
         DEFAULT_CONFIG.exclude_ungraded
@@ -4715,16 +4721,36 @@ ${question?.text ?? ""}`;
     if (raw === null || raw === void 0) return cloneConfig();
     if (typeof raw === "string") {
       try {
-        return validateConfig(JSON.parse(raw));
+        return applyAccuracyMigration(validateConfig(JSON.parse(raw)));
       } catch {
         return cloneConfig();
       }
     }
     try {
-      return validateConfig(raw);
+      return applyAccuracyMigration(validateConfig(raw));
     } catch {
       return cloneConfig();
     }
+  }
+  function applyAccuracyMigration(config) {
+    let alreadyMigrated = false;
+    try {
+      alreadyMigrated = Boolean(gmGetValue(TEMP_MIGRATION_KEY, false));
+    } catch {
+      return config;
+    }
+    if (alreadyMigrated) return config;
+    try {
+      gmSetValue(TEMP_MIGRATION_KEY, true);
+    } catch {
+    }
+    if (Math.abs(Number(config.temperature) - 0.3) > 1e-9) return config;
+    const next = { ...config, temperature: 0.1 };
+    try {
+      gmSetValue(CONFIG_STORAGE_KEY, next);
+    } catch {
+    }
+    return next;
   }
   function saveConfig(config) {
     const normalized = validateConfig(config);
@@ -7011,6 +7037,16 @@ ${lines.join(
       this.body = body;
     }
   };
+  var SELF_REVIEW_PROMPT = [
+    "【最终答案复核（必须执行）】",
+    "请独立复核你刚才给出的答案，逐题重新核对：",
+    "1. 题号是否与题目一一对应，有没有漏题、串题或把选项字母写错；",
+    "2. 是否看漏了 not / never / except / only 等否定或限定词，以及时间、人物、单复数、时态；",
+    "3. 是否混淆了相似选项、词形变化、固定搭配或原文中的同义替换；",
+    "4. 如果有平台判定为错误的题，确认已经按平台正确答案 / 解析改正；判定正确的题保持原答案。",
+    "如果复核后确认第一次答案正确，就保持原答案；发现错误必须修改。",
+    "只输出复核后的最终答案，格式必须与第一次回答的要求完全一致；不要解释、不要 Markdown、不要重复题目。"
+  ].join("\n");
   function defaultAiTransport() {
     return async (request) => {
       const response = await gmRequestPromise({
@@ -7353,7 +7389,7 @@ ${text}
           const choices = Array.isArray(response.choices) ? response.choices : [];
           const choice = choices[0];
           const finishReason = choice?.finish_reason;
-          const answer = contentToText(choice?.message?.content ?? "").trim();
+          let answer = contentToText(choice?.message?.content ?? "").trim();
           if (!answer) {
             if (finishReason === "length") {
               if (attempt === retryCount - 1) {
@@ -7370,6 +7406,39 @@ ${text}
             return null;
           }
           this._log(`    已收到大模型回答（${answer.length} 字）`);
+          if (options.review !== false && this.config.answer_review_pass === true) {
+            if (stopRequested()) return null;
+            const reviewMessages = [
+              ...messages,
+              { role: "assistant", content: answer },
+              { role: "user", content: SELF_REVIEW_PROMPT }
+            ];
+            this._log("    正在进行第二轮独立复核（核对题号、否定词、时态与易混选项）...");
+            try {
+              const reviewResponse = await this._post(
+                this._chatBody(reviewMessages, requestTokens),
+                timeout
+              );
+              const reviewChoices = Array.isArray(reviewResponse.choices) ? reviewResponse.choices : [];
+              const reviewChoice = reviewChoices[0];
+              const reviewed = contentToText(reviewChoice?.message?.content ?? "").trim();
+              if (reviewed) {
+                if (reviewed !== answer) {
+                  this._log(
+                    `    复核完成：答案已修正（${answer.length} 字 → ${reviewed.length} 字）`
+                  );
+                } else {
+                  this._log("    复核完成：答案保持不变");
+                }
+                answer = reviewed;
+              } else {
+                this._log("    复核返回空内容，沿用第一次答案");
+              }
+            } catch (error) {
+              const message = error instanceof Error ? error.message : String(error);
+              this._log(`    复核请求失败，沿用第一次答案：${message.slice(0, 160)}`);
+            }
+          }
           if (options.remember !== false) {
             this.conversationHistory.push({ role: "user", content: prompt });
             this.conversationHistory.push({ role: "assistant", content: answer });
@@ -25657,7 +25726,7 @@ ${q.text}`;
   }
   function defaultVersion() {
     try {
-      return true ? "1.0.0-scriptcat.5" : "1.0.0-rc.1";
+      return true ? "1.0.0-scriptcat.6" : "1.0.0-rc.1";
     } catch {
       return "1.0.0-rc.1";
     }
@@ -29246,6 +29315,7 @@ ${q.text}`;
     _tokenHint = null;
     _autoSubmitInput = null;
     _autoScanInput = null;
+    _autoReviewInput = null;
     _speedSelect = null;
     _taskIntervalInput = null;
     _statusBox = null;
@@ -29558,6 +29628,20 @@ ${q.text}`;
       autoScanRow.appendChild(autoScan);
       autoScanRow.appendChild(autoScanText);
       section.appendChild(autoScanRow);
+      const autoReviewRow = createEl(doc, "label", "ucs-check-row");
+      const autoReview = doc.createElement("input");
+      autoReview.type = "checkbox";
+      autoReview.id = "ucs-auto-review";
+      autoReview.checked = true;
+      this._autoReviewInput = autoReview;
+      const autoReviewText = createEl(doc, "span", "ucs-check-text");
+      autoReviewText.appendChild(createEl(doc, "strong", "", "AI 自动复核"));
+      autoReviewText.appendChild(
+        createEl(doc, "small", "", "第一轮回答后再独立检查一遍，更准但耗时与费用约翻倍")
+      );
+      autoReviewRow.appendChild(autoReview);
+      autoReviewRow.appendChild(autoReviewText);
+      section.appendChild(autoReviewRow);
       const speedWrap = createEl(doc, "div", "ucs-speed-row");
       const speedLabel = createEl(doc, "label", "ucs-label", "视频默认倍速");
       const speed = doc.createElement("select");
@@ -29666,6 +29750,7 @@ ${q.text}`;
       this._updateTokenHint(live ? "live" : savedJwt ? "saved" : "missing");
       if (this._autoSubmitInput) this._autoSubmitInput.checked = config.auto_submit !== false;
       if (this._autoScanInput) this._autoScanInput.checked = true;
+      if (this._autoReviewInput) this._autoReviewInput.checked = config.answer_review_pass !== false;
       if (this._speedSelect) {
         const raw = String(config.video_playback_rate ?? 2);
         this._speedSelect.value = SPEED_OPTIONS.includes(raw) ? raw : "2";
@@ -29727,6 +29812,7 @@ ${q.text}`;
         this._tokenInput,
         this._autoSubmitInput,
         this._autoScanInput,
+        this._autoReviewInput,
         this._speedSelect,
         this._taskIntervalInput
       ]) {
@@ -29898,6 +29984,7 @@ ${q.text}`;
         api_key: values.apiKey,
         model: values.model,
         auto_submit: this._autoSubmitInput?.checked !== false,
+        answer_review_pass: this._autoReviewInput?.checked !== false,
         video_playback_rate: speed,
         task_interval_seconds: taskIntervalSeconds,
         // 用户明确要求由接入的 AI 答题，默认关闭上游的“官方答案接口优先”
@@ -33888,7 +33975,13 @@ button, input, select { font: inherit; color: inherit; }
         "采样温度",
         "temperature",
         this._textInput("temperature", "number"),
-        { hint: "0–2，越高越发散" }
+        { hint: "0–2，越高越发散；准确率优先推荐 0–0.2" }
+      );
+      this._switchRow(
+        more.body,
+        "AI 自动复核",
+        "answer_review_pass",
+        "第一轮回答后再独立复核一次，更准但耗时 / 费用约翻倍"
       );
       this._switchRow(more.body, "题目截图答题", "screenshot", "截图辅助作答");
       group.appendChild(more.details);
@@ -35742,9 +35835,9 @@ button, input, select { font: inherit; color: inherit; }
   // userscript/src/index.ts
   var VERSION = (() => {
     try {
-      return true ? "1.0.0-scriptcat.5" : "1.0.0-scriptcat.5";
+      return true ? "1.0.0-scriptcat.6" : "1.0.0-scriptcat.6";
     } catch {
-      return "1.0.0-scriptcat.5";
+      return "1.0.0-scriptcat.6";
     }
   })();
   bootstrapDocumentStart(getPageWindow());
