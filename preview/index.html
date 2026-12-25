@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>U校园智能助手 · 配置向导预览</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; min-height: 100%; }
+      body {
+        font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+        background:
+          radial-gradient(900px 500px at 85% -10%, #dbeafe 0%, transparent 60%),
+          radial-gradient(700px 500px at -10% 100%, #ede9fe 0%, transparent 55%),
+          #f3f6fb;
+        color: #172033;
+        min-height: 100vh;
+      }
+      .fake-app { min-height: 100vh; display: flex; flex-direction: column; }
+      .fake-top {
+        height: 58px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 0 28px;
+        background: rgba(255, 255, 255, 0.86);
+        border-bottom: 1px solid #e4eaf3;
+      }
+      .fake-brand { font-weight: 800; font-size: 18px; color: #1c4ed8; letter-spacing: -0.02em; }
+      .fake-nav { display: flex; gap: 18px; font-size: 13px; color: #6a7486; margin-left: 18px; }
+      .fake-nav b { color: #1f2937; }
+      .fake-avatar { margin-left: auto; width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(135deg, #60a5fa, #818cf8); }
+      .fake-main { display: grid; grid-template-columns: 230px 1fr; gap: 24px; padding: 28px; max-width: 1220px; width: 100%; margin: 0 auto; }
+      .fake-side, .fake-card { background: rgba(255, 255, 255, 0.8); border: 1px solid #e6ebf3; border-radius: 18px; }
+      .fake-side { padding: 18px; height: fit-content; display: flex; flex-direction: column; gap: 10px; }
+      .fake-side h4 { margin: 0 0 8px; font-size: 14px; }
+      .fake-side span { height: 34px; border-radius: 9px; background: #eef3fb; }
+      .fake-side span:nth-child(2) { background: #e1ecff; }
+      .fake-content h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: -0.02em; }
+      .fake-content p { margin: 0 0 18px; color: #7c8698; font-size: 13px; }
+      .fake-card { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+      .fake-row { display: flex; align-items: center; gap: 14px; padding: 13px 14px; background: #f7f9fd; border: 1px solid #edf1f7; border-radius: 13px; }
+      .fake-dot { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, #bfdbfe, #c7d2fe); flex: none; }
+      .fake-lines { flex: 1; display: flex; flex-direction: column; gap: 7px; }
+      .fake-lines i { display: block; height: 9px; border-radius: 999px; background: #dfe7f2; width: 46%; }
+      .fake-lines i + i { width: 24%; background: #e8eef7; }
+      .fake-pill { width: 64px; height: 24px; border-radius: 999px; background: #e6f6ed; }
+    </style>
+  </head>
+  <body>
+    <div class="fake-app" aria-hidden="true">
+      <div class="fake-top">
+        <div class="fake-brand">U校园</div>
+        <div class="fake-nav"><b>学习</b><span>课程</span><span>作业</span><span>资源</span></div>
+        <div class="fake-avatar"></div>
+      </div>
+      <div class="fake-main">
+        <aside class="fake-side"><h4>我的课程</h4><span></span><span></span><span></span><span></span><span></span></aside>
+        <main class="fake-content">
+          <h1>大学英语 · 课程目录</h1>
+          <p>Unit 1 — Unit 6 · 自动播放视频与 AI 答题助手</p>
+          <div class="fake-card">
+            <div class="fake-row"><div class="fake-dot"></div><div class="fake-lines"><i></i><i></i></div><div class="fake-pill"></div></div>
+            <div class="fake-row"><div class="fake-dot"></div><div class="fake-lines"><i></i><i></i></div><div class="fake-pill"></div></div>
+            <div class="fake-row"><div class="fake-dot"></div><div class="fake-lines"><i></i><i></i></div><div class="fake-pill"></div></div>
+            <div class="fake-row"><div class="fake-dot"></div><div class="fake-lines"><i></i><i></i></div><div class="fake-pill"></div></div>
+          </div>
+        </main>
+      </div>
+    </div>
+    <script src="./preview.js"></script>
+  </body>
+</html>

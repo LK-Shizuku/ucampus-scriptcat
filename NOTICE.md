@@ -1,0 +1,30 @@
+# 来源与改动说明
+
+## 上游项目
+
+- 项目：**UnipusAI-Helper**（U校园 AI 版自动化学习辅助工具）
+- 仓库：<https://github.com/YSJohnson/UnipusAI-Helper>
+- 作者：YSJohnson 及上游贡献者
+- 取用版本：`main` 分支，提交 `d9206164d31f94c47d36874fbf39b06a6193959d`（2026-12-21），对应已发布版本 `userscript-v1.0.0-rc.1`
+- 许可证：**GNU Affero General Public License v3.0 or later**（AGPL-3.0-or-later），完整文本见本目录 `LICENSE`
+
+本目录中的 `userscript/src`（除新增的 `setupWizard.ts` 及 `index.ts` 的小幅接入外）、`userscript/tests`（除新增的 `setupWizard.test.ts` 及 `bundle_smoke.test.ts` 的菜单数量更新外）、`CHANGELOG.md` 等来自上述上游项目。上游项目的版权归其作者所有。
+
+## 本版本新增 / 修改
+
+1. **新增 `userscript/src/ui/setupWizard.ts`**：首次使用弹窗配置向导，包含服务商预设、AI 地址 / Token / 模型、自动抓取或手动填写 U校园 Token、自动提交开关、视频倍速、接口连通性测试、保存后自动扫描目录，以及 Shadow DOM 隔离样式。
+2. **`userscript/src/index.ts`**：在顶层窗口创建并注册向导，首次无配置时自动弹出；从页面卸载时释放向导。
+3. **`userscript/scripts/build.mjs`**：脚本名称、命名空间和描述改为“U校园智能助手（ScriptCat 向导版）”；增加 `https://unipus.cn/*` 匹配；**移除 `@downloadURL` / `@updateURL`**，防止自动更新回上游原版覆盖向导功能。
+4. **`userscript/package.json` / `package-lock.json`**：更新衍生版本名称与版本号为 `1.0.0-scriptcat.3`。
+5. **`bundle_smoke.test.ts`**：菜单数量断言由 6 改为 7，加入配置向导菜单。
+6. **新增 `preview/`、`docs/setup-wizard.png`、`README.md`、`NOTICE.md`**：本地预览、文档与署名。
+7. 向导保存时设置 `answer_api_enabled: false`，使做题默认完全走用户接入的 AI；用户可在工作台设置中重新开启。
+8. **新增 `userscript/src/core/retryFeedback.ts`**：低分重做反馈模块。编排器（`solvers/orchestrator.ts`）记录本次实际写入的每题答案及题号/题型/题干摘要；`engine/runner.ts` 在得分低于阈值时把上次答案、平台解析、目标分数拼成重做反馈并写入 `activeTaskRetryHint`，跨页带入下一次作答 prompt；多次重做时保留更早一次的错误答案（总长有上限），并在 v2/v3/单元测试/跨域 iframe 桥接链路中传递 `attemptAnswers`。
+9. **新增 `userscript/tests/retryFeedback.test.ts`**，并扩展 v2/v3/runner 既有测试，覆盖“低分 → 上次答案进入重做 prompt → 第三次重做带上更早错误答案”的完整链路。
+10. **`userscript/src/ui/setupWizard.ts`**：向导改为按需挂载（初始化时不创建 DOM），补充 `:host([hidden])` 显式隐藏样式；向导完成后写入 GM 存储、localStorage 与 `.unipus.cn` Cookie 三重完成标记，避免跨子域跳转时闪现首次配置界面。
+11. **`userscript/src/browser/domUtils.ts`** 与 **`solvers/orchestrator.ts`**：修复 v3 原始分（如 10/10、满分 10 分）被当作百分制低分导致满分题反复重做的问题；支持比例、百分号、满分文字/属性折算，孤立裸分不误触发重做；首次读分偏低时在题组作用域内最多复读 6 次（350ms 间隔）后再判定。
+12. **`userscript/tests/setupWizard.test.ts` / `browser_bootstrap_and_dom.test.ts`**：新增防闪现与分数折算回归测试。
+
+## 许可证与源码
+
+本项目作为上游的衍生作品，整体继续以 **AGPL-3.0-or-later** 授权。分发本脚本的修改版时，请保留 `LICENSE`、`NOTICE.md` 与源码，并向接收者提供对应源码。

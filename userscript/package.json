@@ -1,0 +1,20 @@
+{
+  "name": "ucampus-scriptcat-helper-userscript",
+  "version": "1.0.0-scriptcat.3",
+  "private": true,
+  "type": "module",
+  "description": "U校园智能助手（ScriptCat 向导版）— 首次配置向导 + 视频/答题自动化，基于 UnipusAI-Helper userscript",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run build && npm run test"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "esbuild": "^0.24.2",
+    "jsdom": "^25.0.1",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}
