@@ -22,6 +22,12 @@ export interface AttemptAnswerEntry {
   type?: string;
   /** 题干摘要（可选，帮助模型把答案对应回题目）。 */
   stem?: string;
+  /** 平台 DOM 的题目 id（v3 批改回填时用于精确对应题目）。 */
+  questionId?: string;
+  /** 平台是否明确判定上次答案错误（true）或正确（false）；无法判断时省略。 */
+  wrong?: boolean;
+  /** 平台显示的正确答案 / 参考答案（若能读取到）。 */
+  correctAnswer?: string;
 }
 
 export interface BuildRetryFeedbackParams {
@@ -54,7 +60,7 @@ function multiLine(value: unknown, maxChars: number): string {
   return `${text.slice(0, Math.max(0, maxChars - 1))}…`;
 }
 
-/** 单条答案行：题号 + 题型 + 题干摘要 + 上次答案。 */
+/** 单条答案行：题号 + 题型 + 题干摘要 + 平台判定 + 上次答案（+ 正确答案）。 */
 export function formatAttemptAnswerLine(entry: AttemptAnswerEntry): string {
   const answer = oneLine(entry.answer, MAX_ANSWER_CHARS);
   if (!answer) return '';
@@ -64,7 +70,11 @@ export function formatAttemptAnswerLine(entry: AttemptAnswerEntry): string {
   const parts = [label];
   if (type) parts.push(`[${type}]`);
   if (stem) parts.push(`「${stem}」`);
+  if (entry.wrong === true) parts.push('【平台判定：错误】');
+  else if (entry.wrong === false) parts.push('【平台判定：正确】');
   parts.push(`上次答案：${answer}`);
+  const correct = oneLine(entry.correctAnswer, 240);
+  if (correct) parts.push(`平台正确答案：${correct}`);
   return parts.join(' ');
 }
 
@@ -106,6 +116,8 @@ export function buildRetryFeedback(params: BuildRetryFeedbackParams): string {
   const blocks: string[] = [];
   const entriesText = formatAttemptAnswers(params.entries);
   const analysis = multiLine(params.analysis, MAX_ANALYSIS_CHARS);
+  const wrongCount = (params.entries ?? []).filter((entry) => entry.wrong === true).length;
+  const correctCount = (params.entries ?? []).filter((entry) => entry.wrong === false).length;
 
   if (entriesText || analysis) {
     const scoreNum =
@@ -128,8 +140,17 @@ export function buildRetryFeedback(params: BuildRetryFeedbackParams): string {
       '【重做反馈：上一次提交未达标，本次必须逐题核对后再作答】',
       scoreLine,
       '下面是你上一次提交的答案。它们不是参考答案：其中至少有一部分是错误的，也可能有答对的题。',
-      '请逐题重新阅读题目和材料：有把握且核对后仍正确的答案可以保留；错误的必须纠正；没有把握的题禁止原样照抄上次答案，必须重新推理。',
     ];
+    if (wrongCount > 0 || correctCount > 0) {
+      lines.push(
+        `【平台逐题判定】已明确标记：错误 ${wrongCount} 题，正确 ${correctCount} 题。`,
+        '标记为【平台判定：正确】的题：必须原样保留上次答案，禁止重写或改选；标记为【平台判定：错误】的题：必须按平台正确答案 / 解析改正；没有标记的题：重新核对后作答。',
+      );
+    } else {
+      lines.push(
+        '请逐题重新阅读题目和材料：有把握且核对后仍正确的答案可以保留；错误的必须纠正；没有把握的题禁止原样照抄上次答案，必须重新推理。',
+      );
+    }
     if (entriesText) {
       lines.push('【上次你的答案（不是参考答案，禁止不假思索地复读）】', entriesText);
     } else {

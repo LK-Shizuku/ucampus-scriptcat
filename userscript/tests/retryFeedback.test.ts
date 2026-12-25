@@ -81,6 +81,55 @@ describe('retryFeedback · 低分重做时把上次答案反馈给 AI', () => {
     expect(second).toContain('正确答案 A');
   });
 
+  it('逐题判定：明确告诉 AI 哪些题错了要改、哪些题对了保持不动', () => {
+    const lineWrong = formatAttemptAnswerLine({
+      label: '第1题',
+      type: 'SINGLE_CHOICE',
+      stem: 'Pick one',
+      answer: 'B',
+      wrong: true,
+      correctAnswer: 'A',
+    });
+    const lineRight = formatAttemptAnswerLine({
+      label: '第2题',
+      type: 'TRUE_FALSE',
+      stem: 'The statement is true.',
+      answer: 'T',
+      wrong: false,
+    });
+    expect(lineWrong).toContain('【平台判定：错误】');
+    expect(lineWrong).toContain('平台正确答案：A');
+    expect(lineRight).toContain('【平台判定：正确】');
+
+    const feedback = buildRetryFeedback({
+      attempt: 1,
+      score: 40,
+      threshold: 80,
+      entries: [
+        {
+          label: '第1题',
+          type: 'SINGLE_CHOICE',
+          stem: 'Pick one',
+          answer: 'B',
+          wrong: true,
+          correctAnswer: 'A',
+        },
+        {
+          label: '第2题',
+          type: 'TRUE_FALSE',
+          stem: 'The statement is true.',
+          answer: 'T',
+          wrong: false,
+        },
+      ],
+      analysis: '第1题正确答案是 A',
+    });
+    expect(feedback).toContain('错误 1 题，正确 1 题');
+    expect(feedback).toContain('必须原样保留上次答案，禁止重写或改选');
+    expect(feedback).toContain('必须按平台正确答案 / 解析改正');
+    expect(feedback).toContain('平台正确答案：A');
+  });
+
   it('没有上次答案也没有平台解析时返回空串；只有平台解析也能生成反馈', () => {
     expect(buildRetryFeedback({ attempt: 1, score: 50, entries: [], analysis: '' })).toBe('');
     const onlyAnalysis = buildRetryFeedback({

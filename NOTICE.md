@@ -15,7 +15,7 @@
 1. **新增 `userscript/src/ui/setupWizard.ts`**：首次使用弹窗配置向导，包含服务商预设、AI 地址 / Token / 模型、自动抓取或手动填写 U校园 Token、自动提交开关、视频倍速、接口连通性测试、保存后自动扫描目录，以及 Shadow DOM 隔离样式。
 2. **`userscript/src/index.ts`**：在顶层窗口创建并注册向导，首次无配置时自动弹出；从页面卸载时释放向导。
 3. **`userscript/scripts/build.mjs`**：脚本名称、命名空间和描述改为“U校园智能助手（ScriptCat 向导版）”；增加 `https://unipus.cn/*` 匹配；**移除 `@downloadURL` / `@updateURL`**，防止自动更新回上游原版覆盖向导功能。
-4. **`userscript/package.json` / `package-lock.json`**：更新衍生版本名称与版本号为 `1.0.0-scriptcat.4`。
+4. **`userscript/package.json` / `package-lock.json`**：更新衍生版本名称与版本号为 `1.0.0-scriptcat.5`。
 5. **`bundle_smoke.test.ts`**：菜单数量断言由 6 改为 7，加入配置向导菜单。
 6. **新增 `preview/`、`docs/setup-wizard.png`、`README.md`、`NOTICE.md`**：本地预览、文档与署名。
 7. 向导保存时设置 `answer_api_enabled: false`，使做题默认完全走用户接入的 AI；用户可在工作台设置中重新开启。
@@ -25,6 +25,11 @@
 11. **`userscript/src/browser/domUtils.ts`** 与 **`solvers/orchestrator.ts`**：修复 v3 原始分（如 10/10、满分 10 分）被当作百分制低分导致满分题反复重做的问题；支持比例、百分号、满分文字/属性折算，孤立裸分不误触发重做；首次读分偏低时在题组作用域内最多复读 6 次（350ms 间隔）后再判定。
 12. **`userscript/tests/setupWizard.test.ts` / `browser_bootstrap_and_dom.test.ts`**：新增防闪现与分数折算回归测试。
 13. **风控等待（v1.0.0-scriptcat.4）**：新增配置字段 `task_interval_seconds`（默认 30 秒，范围 0–600）；runner 在“还有下一项任务”时按 0.8–1.3 倍随机等待再继续，低分重做前按 1.5 倍等待；等待期间状态为「等待冷却」，支持立刻停止；首次向导与工作台设置页均可调整；`tests/ui_and_runner.test.ts` 增加等待区间与配置边界测试。
+14. **完整题干与逐题纠错（v1.0.0-scriptcat.5）**：
+    - 新增 `userscript/src/browser/attemptReview.ts`：从提交后的批改/解析 DOM 中读取逐题“正确/错误”状态与平台正确答案，并把结果写回 `attemptAnswers`（v2、v3、单元测试链路均已接入）；
+    - `core/retryFeedback.ts`：反馈行增加【平台判定：错误/正确】与“平台正确答案”，并明确要求 AI 保持正确题不变、只改错题；
+    - `solvers/v3Parser.ts` / `solvers/v2Parser.ts` / `api/aiClient.ts`：移除题干 4000/6000 字截断、选词填空 1800 字段落截断与多段全文只取首行的问题；阅读材料、长题干与上下文完整发送；v2 重做时也会重新注入当前页面的阅读材料（不再因 retryHint 跳过）。
+    - 新增 `tests/attemptReview.test.ts` 并扩展 v2/v3/retryFeedback 测试。
 
 ## 许可证与源码
 

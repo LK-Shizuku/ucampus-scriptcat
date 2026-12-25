@@ -307,8 +307,9 @@ function extractOptions(root: Element, win?: Window | null): OptionItem[] {
   return options;
 }
 
-function containerText(root: Element, limit = 6000): string {
-  return textOf(root).slice(0, limit);
+function containerText(root: Element, limit = 0): string {
+  const text = textOf(root);
+  return limit > 0 ? text.slice(0, limit) : text;
 }
 
 function hasCjk(text: string): boolean {
@@ -424,7 +425,7 @@ export function extractReadingPassages(doc: Element | Document): string {
     }
     if (parts.length) break;
   }
-  return cleanText(parts.join('\n')).slice(0, 12000);
+  return cleanText(parts.join('\n'));
 }
 
 function decodeAudioName(src: string): string {
@@ -1571,8 +1572,7 @@ export class V2QuestionParser {
     }
     return {
       number: 0,
-      text:
-        topics.join(' ').slice(0, 1200) || textOf(container).slice(0, 1200),
+      text: topics.join(' ') || textOf(container),
       q_type: QuestionType.DISCUSSION_BOARD,
       element: container,
       inputs: [textarea],
@@ -2312,7 +2312,7 @@ export class V2QuestionParser {
     const directions = directionTextOf(container.ownerDocument);
     return {
       number: 0,
-      text: `【全文】${material}\n${cleanText(textOf(container)).slice(0, 1800)}`,
+      text: `【全文】${material}\n${cleanText(textOf(container))}`,
       q_type: QuestionType.BANKED_CLOZE,
       element: container,
       inputs,
@@ -2709,7 +2709,8 @@ export class V2QuestionParser {
     const title =
       textOf(container.querySelector('.ques-title, .question-number')) || textOf(container);
     const fallbackTitle = cleanText(title) || cleanText(directions);
-    const materialSnippet = material.slice(0, 500);
+    // 写作提纲/材料也完整提供，避免长材料被截断后跑题。
+    const materialSnippet = material;
     const questions: Question[] = [];
     for (const textarea of textareas) {
       let stem: string;
@@ -2800,7 +2801,7 @@ export class V2QuestionParser {
     [...clone.querySelectorAll('input, textarea')].forEach((inp, index) => {
       inp.replaceWith(` 【空${index + 1}】 `);
     });
-    const text = cleanText(textOf(clone)).slice(0, 6000);
+    const text = cleanText(textOf(clone));
     return {
       number: 0,
       text,

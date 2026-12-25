@@ -61,6 +61,10 @@ import {
   resolveDocument,
   safeClick,
 } from '../browser/domUtils';
+import {
+  annotateAttemptEntriesFromElements,
+  collectResultBlocks,
+} from '../browser/attemptReview';
 import { dismissKnownPopups, withOpenCapture } from '../browser/bootstrap';
 import { findPublishIframe, findUnitTestIframe } from '../browser/playerDetect';
 import { isValidOpenId, openIdFromToken, readLiveToken } from '../api/token';
@@ -838,9 +842,26 @@ export class TaskOrchestrator {
         answer: answer.slice(0, 600),
         type: questionTypeName(question),
         stem: String(question.text ?? ''),
+        questionId:
+          String(
+            (question as Question & { question_id?: unknown }).question_id ?? '',
+          ).trim() || undefined,
       });
     });
     return entries;
+  }
+
+  /**
+   * 提交后读取批改结果，把「哪题错了 / 哪题对了 / 正确答案」写回 attemptAnswers。
+   * `questionNodes` 与 entries 按顺序对应（v3 的 entries 同时带 questionId，会优先按 id 匹配）。
+   */
+  private _annotateReviewEntries(
+    entries: AttemptAnswerEntry[],
+    questionNodes: readonly (Element | null | undefined)[],
+    fallbackBlocks: readonly (Element | null | undefined)[] = [],
+  ): void {
+    if (!entries.length) return;
+    annotateAttemptEntriesFromElements(entries, questionNodes, fallbackBlocks);
   }
 
   /** `_score_is_abnormal`：按题型选择录音阈值或目标正确率派生阈值。 */
@@ -1388,10 +1409,9 @@ export class TaskOrchestrator {
             });
             if (!preprocessed) return null;
           }
-          if (
-            !retryHint &&
-            !questionRoot.querySelector('textarea.question-textarea-content')
-          ) {
+          // 重做时同样要注入当前页面的阅读材料：材料不是“旧答案”，
+          // 缺了它 AI 只能凭空重做阅读理解题。旧答案只通过 retryHint 单独提供。
+          if (!questionRoot.querySelector('textarea.question-textarea-content')) {
             this._addPageContext(audioRoot ?? questionRoot);
           }
           const aiAnswers = await this._askV2Questions(groupQuestions, doc, options, signal);
@@ -1478,6 +1498,10 @@ export class TaskOrchestrator {
         this._log(`题目 ${question.number} 作答失败，保留未完成`, 'error');
         return { outcome: 'error', reason: `题目 ${question.number} 作答失败` };
       }
+      const pageEntryStart = attemptEntries.length;
+      const pageAnsweredQuestions = textQuestionsToAnswer.filter((_, index) =>
+        Boolean(String(answers[index] ?? '').trim()),
+      );
       attemptEntries.push(
         ...this._attemptAnswerEntries(
           textQuestionsToAnswer,
@@ -1735,6 +1759,22 @@ export class TaskOrchestrator {
       } else if (selfSubmittingOnly && !needsRecordSubmit && !sawSkippedRecord) {
         this._log('本页录音已逐条上传/评分，无需点击提交');
       }
+
+      // 提交后读取逐题批改结果：能直接判定对错的题会写回 attemptAnswers，
+      // 低分重做时就可以明确告诉 AI「哪些题错了、哪些题保持不动」。
+      const pageReviewElements = pageAnsweredQuestions.map(
+        (question) => question.element ?? null,
+      );
+      this._annotateReviewEntries(
+        attemptEntries.slice(pageEntryStart),
+        pageReviewElements,
+        collectResultBlocks(doc).filter(
+          (block) =>
+            !pageReviewElements.some(
+              (element) => element && element.contains(block),
+            ),
+        ),
+      );
 
       const nextSubpage =
         page < maxPages - 1
@@ -3451,6 +3491,7 @@ export class TaskOrchestrator {
           answers = applied[0];
         }
 
+        const groupEntryStart = attemptEntries.length;
         attemptGroupOrdinal += 1;
         attemptEntries.push(
           ...this._attemptAnswerEntries(
@@ -3469,6 +3510,7 @@ export class TaskOrchestrator {
         }
 
         const autoSubmit = options.autoSubmit ?? this.config.auto_submit !== false;
+        let submittedForReview = false;
         if (autoSubmit && !skippedRecordItems) {
           // C-23：提交前关闭已知弹窗，并按 key 重新定位可能被重渲染的题组
           const dismissed = dismissKnownPopups(doc);
@@ -3535,6 +3577,27 @@ export class TaskOrchestrator {
               const score = readPublishGroupScore(group.element);
               if (score !== null) this._log(`v3 录音题组评分：${score} 分`);
             }
+          }
+          submittedForReview = true;
+        }
+
+        if (submittedForReview) {
+          const refreshedGroup = this.v3Parser
+            .collectGroups(doc)
+            .find(
+              (candidate) =>
+                this.v3Parser.groupKey(candidate.element, candidate.type) === key,
+            );
+          if (refreshedGroup) {
+            const reviewNodes = topLevelQuestionNodes(refreshedGroup.element);
+            const looseBlocks = collectResultBlocks(refreshedGroup.element).filter(
+              (block) => !block.closest('[data-question-id]'),
+            );
+            this._annotateReviewEntries(
+              attemptEntries.slice(groupEntryStart),
+              reviewNodes,
+              looseBlocks,
+            );
           }
         }
 
@@ -4564,6 +4627,17 @@ export class TaskOrchestrator {
       if (this._stop(signal)) return false;
       const text = this._quizBodyText(quizDoc);
       if (text.includes('最终得分')) {
+        // 单元测试出最终得分后，按题读取批改结果，随 attemptAnswers 一起进入低分重做反馈。
+        const reviewGroups = quizParser.collectGroups(quizDoc);
+        const reviewNodes = reviewGroups.flatMap((group) =>
+          topLevelQuestionNodes(group.element),
+        );
+        const looseBlocks = reviewGroups.flatMap((group) =>
+          collectResultBlocks(group.element).filter(
+            (block) => !block.closest('[data-question-id]'),
+          ),
+        );
+        this._annotateReviewEntries(attemptEntries, reviewNodes, looseBlocks);
         this._log('单元测试提交完成', 'success');
         this.lastQuizOutcome = 'done';
         return true;
@@ -4577,11 +4651,11 @@ export class TaskOrchestrator {
   }
 
   private _buildOralScoopPrompt(question: PublishQuestion, direction = ''): string {
-    const text = String(question.text ?? '').trim().slice(0, 900);
+    const text = String(question.text ?? '').trim();
     return [
       '【口语逐句口述】请根据题目中的中文括注/要求，写出一句可以直接朗读的英文。',
       `【题目】${text}`,
-      direction ? `【题目指示】${String(direction).trim().slice(0, 400)}` : '',
+      direction ? `【题目指示】${String(direction).trim()}` : '',
       '【输出要求】只输出英文句子，不要中文、不要引号、不要序号、不要 markdown。',
       '句子要短、口语化，句首大写，结尾带标点。',
     ]

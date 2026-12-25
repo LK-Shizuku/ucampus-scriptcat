@@ -1203,6 +1203,38 @@ describe('TaskOrchestrator', () => {
     expect(accuracyOptions).toMatchObject({ enforceSubmitFloor: false });
   });
 
+  it('v2 提交后把题内批改结果写回 attemptAnswers（错题与正确答案）', async () => {
+    const { win, doc } = v2Doc();
+    const button = doc.querySelector('button.submit-btn')!;
+    button.addEventListener('click', () => {
+      button.remove();
+      const analysis = doc.createElement('div');
+      analysis.className = 'analysis';
+      analysis.textContent = '回答错误 正确答案：A 你的答案：B';
+      doc.querySelector('.question-common-abs-choice')!.appendChild(analysis);
+    });
+    const execute = vi.fn(async () => true);
+    const orchestrator = new TaskOrchestrator({
+      config: config(),
+      win,
+      aiClient: { enabled: true, ask: async () => 'B' },
+      answerProvider: providerMock(null, false),
+      v2Executor: { execute } as unknown as V2AnswerExecutor,
+      sleepFn: async () => undefined,
+    });
+    const result = await orchestrator.solveV2Task({ doc, win });
+    expect(result.outcome).toBe('done');
+    expect(execute).toHaveBeenCalled();
+    expect(result.attemptAnswers).toEqual([
+      expect.objectContaining({
+        label: '第1题',
+        answer: 'B',
+        wrong: true,
+        correctAnswer: 'A',
+      }),
+    ]);
+  });
+
   it('returns skipped_no_ai without submitting when AI is required', async () => {
     const { win, doc } = v2Doc();
     let submitted = false;
@@ -1351,6 +1383,44 @@ describe('TaskOrchestrator', () => {
     });
     expect(skipped.outcome).toBe('skipped_no_ai');
     expect(submitted).toBe(false);
+  });
+
+  it('writes per-question wrong/correct verdicts from the graded page into attemptAnswers', async () => {
+    const { win, doc } = createWindow(choiceGroup);
+    const button = doc.querySelector('#g-choice button')!;
+    button.addEventListener('click', () => {
+      const analysis = doc.createElement('div');
+      analysis.className = 'q-answer-and-analysis_answersBlockView__x';
+      analysis.textContent = '回答错误 正确答案：B 你的答案：A';
+      doc.querySelector('[data-question-id="q1"]')!.appendChild(analysis);
+      button.textContent = '已提交';
+    });
+    for (const option of doc.querySelectorAll('#g-choice .answer_option')) {
+      option.addEventListener('click', () => option.classList.add('selected'));
+    }
+    const orchestrator = new TaskOrchestrator({
+      config: config(),
+      win,
+      aiClient: { enabled: true, ask: async () => 'A' },
+      answerProvider: providerMock(null, false),
+      sleepFn: async () => undefined,
+    });
+    const result = await orchestrator.solveV3InDocument({
+      doc,
+      win,
+      scope: new PublishTaskScope({}),
+      autoSubmit: true,
+    });
+    expect(result.outcome).toBe('done');
+    expect(result.attemptAnswers).toEqual([
+      expect.objectContaining({
+        label: '第1组·第1题',
+        questionId: 'q1',
+        answer: 'A',
+        wrong: true,
+        correctAnswer: 'B',
+      }),
+    ]);
   });
 
   it('keeps upload groups unfinished instead of reporting done', async () => {

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         U校园智能助手（ScriptCat 向导版）
 // @namespace    https://github.com/YSJohnson/UnipusAI-Helper#scriptcat-wizard
-// @version      1.0.0-scriptcat.4
+// @version      1.0.0-scriptcat.5
 // @description  U校园学习助手（ScriptCat 向导版）：首次弹窗配置 AI Token 与 U校园登录态；自动播放课程视频、AI 生成答案并自动填写提交，支持 course-v2/v3、全题型、悬浮工作台与学习进度。
 // @author       YSJohnson 等（UnipusAI-Helper）；ScriptCat 向导化改造
 // @license      AGPL-3.0-or-later
@@ -6560,7 +6560,7 @@ ${question?.text ?? ""}`;
         `${question.number}. 【段落信息匹配】阅读带字母的段落，判断每条陈述出自哪一段`,
         `   可选段落字母: ${letters.join(" ")}`,
         "   【阅读材料】",
-        String(question.text ?? "").slice(0, 12e3),
+        String(question.text ?? ""),
         "",
         "   【陈述】"
       ];
@@ -6659,17 +6659,12 @@ ${question?.text ?? ""}`;
         `${question.number}. 【选词填空】请从以下选项中选择最合适的${phrase ? "短语" : "单词"}填入空白处：`,
         `   可选${phrase ? "短语" : "单词"}: ${(question.banked_options ?? []).join(", ")}`
       ];
-      let material = "";
-      for (const line of String(question.text ?? "").split(/\r?\n/)) {
-        if (line.startsWith("【全文】")) {
-          material = line.slice("【全文】".length).trim();
-          break;
-        }
-      }
-      if (material) lines.push(`   全文: ${material.slice(0, 1800)}`);
+      const rawQuestionText = String(question.text ?? "").trim();
+      const material = rawQuestionText.startsWith("【全文】") ? rawQuestionText.slice("【全文】".length).trim() : "";
+      if (material) lines.push(`   全文: ${material}`);
       lines.push("   注意：题干里的词库一般每个词只能用一次，且必须按语法改变词形。");
       if (String(question.directions ?? "").trim()) {
-        lines.push(`   Directions: ${String(question.directions ?? "").trim().slice(0, 400)}`);
+        lines.push(`   Directions: ${String(question.directions ?? "").trim()}`);
       }
       if (isExpressionBankQuestion(question)) lines.push(...EXPRESSION_BANK_HINTS);
       if (phrase) {
@@ -6683,8 +6678,7 @@ ${question?.text ?? ""}`;
       lines.push("");
       (question.banked_blanks ?? []).forEach((blank, index) => {
         const context = String(blank.context ?? "");
-        const clipped = context.length > 400 ? `${context.slice(0, 400)}...` : context;
-        lines.push(`   空${index + 1}: ${clipped.replace(/<[^>]+>/g, "")}`);
+        lines.push(`   空${index + 1}: ${context.replace(/<[^>]+>/g, "")}`);
       });
       lines.push("", "   要求：");
       if (phrase) {
@@ -6774,11 +6768,11 @@ ${question?.text ?? ""}`;
         }
       }
       if (contexts.length) {
-        lines.push("   上下文（只给空位附近的一小段）:");
+        lines.push("   上下文（完整给出空位附近句子，便于核对语法与搭配）:");
         for (const { blank, index } of contexts) {
-          let line = `     空${(blank.index ?? index) + 1}: ${String(blank.context ?? "").slice(0, 140)}`;
+          let line = `     空${(blank.index ?? index) + 1}: ${String(blank.context ?? "")}`;
           const right = String(blank.right_context ?? "").trim();
-          if (right) line += `  ___  ${right.slice(0, 80)}`;
+          if (right) line += `  ___  ${right}`;
           lines.push(line);
         }
       }
@@ -6823,11 +6817,11 @@ ${directions ?? ""}`;
       const wordsHigh = Math.max(wordsLow + 1, Math.trunc(seconds * 2.6));
       const lines = [
         classify ? "【口语意图判断】依据指令和题干区分朗读与自主回答。有音频不代表要求跟读。" : "【口语录音题】请直接用英文回答，不要复读题目。",
-        `【题目要求】${String(question.text ?? "").trim().slice(0, 900)}`
+        `【题目要求】${String(question.text ?? "").trim()}`
       ];
       const cleanDirections = String(directions ?? "").trim();
       if (cleanDirections && cleanDirections !== String(question.text ?? "")) {
-        lines.push(`【题目指示】${cleanDirections.slice(0, 400)}`);
+        lines.push(`【题目指示】${cleanDirections}`);
       }
       if (this.vocabStore && this.vocabStore.size) {
         lines.push("【本单元 Vocabulary（尽量自然地用上这些表达，不要硬塞）】");
@@ -6846,7 +6840,7 @@ ${directions ?? ""}`;
      * 直接要求 60-90 词英文讨论回复，纯文本、无标题/编号/解释。
      */
     buildDiscussionBoard(question) {
-      const topic = String(question.text ?? "").trim().slice(0, 1200);
+      const topic = String(question.text ?? "").trim();
       return [
         `${question.number}. 【讨论题】${topic}`,
         "   请用英文写一段 60-90 词、观点明确的讨论回复（3 个要点，可举例），",
@@ -6886,14 +6880,13 @@ ${directions ?? ""}`;
         `${question.number}. 【选择填空】请从选项中选择合适的词填入空白处：`
       ];
       if (optionsLine) lines.push(`   可选选项: ${optionsLine}`);
-      const fullTextLine = String(question.text ?? "").split(/\r?\n/).find((line) => line.startsWith("【全文】"));
-      const passage = fullTextLine ? fullTextLine.slice("【全文】".length).trim().slice(0, 6e3) : String(question.text ?? "").trim().slice(0, 6e3);
+      const rawPassage = String(question.text ?? "").trim();
+      const passage = rawPassage.startsWith("【全文】") ? rawPassage.slice("【全文】".length).trim() : rawPassage;
       if (passage) lines.push(`   全文: ${passage}`);
       lines.push("");
       blanks.forEach((blank, index) => {
         const context = String(blank.context ?? "");
-        const clipped = context.length > 400 ? `${context.slice(0, 400)}...` : context;
-        lines.push(`   空${index + 1}: ${clipped.replace(/<[^>]+>/g, "")}`);
+        lines.push(`   空${index + 1}: ${context.replace(/<[^>]+>/g, "")}`);
       });
       lines.push("", "要求：按顺序给出答案，格式：1. do 2. make ...", "");
       return lines;
@@ -7882,7 +7875,11 @@ ${text}
     const parts = [label];
     if (type) parts.push(`[${type}]`);
     if (stem) parts.push(`「${stem}」`);
+    if (entry.wrong === true) parts.push("【平台判定：错误】");
+    else if (entry.wrong === false) parts.push("【平台判定：正确】");
     parts.push(`上次答案：${answer}`);
+    const correct = oneLine(entry.correctAnswer, 240);
+    if (correct) parts.push(`平台正确答案：${correct}`);
     return parts.join(" ");
   }
   function formatAttemptAnswers(entries, maxChars = MAX_ANSWERS_BLOCK_CHARS) {
@@ -7911,6 +7908,8 @@ ${text}
     const blocks = [];
     const entriesText = formatAttemptAnswers(params.entries);
     const analysis = multiLine(params.analysis, MAX_ANALYSIS_CHARS);
+    const wrongCount = (params.entries ?? []).filter((entry) => entry.wrong === true).length;
+    const correctCount = (params.entries ?? []).filter((entry) => entry.wrong === false).length;
     if (entriesText || analysis) {
       const scoreNum = typeof params.score === "number" && Number.isFinite(params.score) ? String(Math.round(params.score * 10) / 10) : "";
       const thresholdNum = typeof params.threshold === "number" && Number.isFinite(params.threshold) ? String(Math.round(params.threshold * 10) / 10) : "";
@@ -7919,9 +7918,18 @@ ${text}
       const lines = [
         "【重做反馈：上一次提交未达标，本次必须逐题核对后再作答】",
         scoreLine,
-        "下面是你上一次提交的答案。它们不是参考答案：其中至少有一部分是错误的，也可能有答对的题。",
-        "请逐题重新阅读题目和材料：有把握且核对后仍正确的答案可以保留；错误的必须纠正；没有把握的题禁止原样照抄上次答案，必须重新推理。"
+        "下面是你上一次提交的答案。它们不是参考答案：其中至少有一部分是错误的，也可能有答对的题。"
       ];
+      if (wrongCount > 0 || correctCount > 0) {
+        lines.push(
+          `【平台逐题判定】已明确标记：错误 ${wrongCount} 题，正确 ${correctCount} 题。`,
+          "标记为【平台判定：正确】的题：必须原样保留上次答案，禁止重写或改选；标记为【平台判定：错误】的题：必须按平台正确答案 / 解析改正；没有标记的题：重新核对后作答。"
+        );
+      } else {
+        lines.push(
+          "请逐题重新阅读题目和材料：有把握且核对后仍正确的答案可以保留；错误的必须纠正；没有把握的题禁止原样照抄上次答案，必须重新推理。"
+        );
+      }
       if (entriesText) {
         lines.push("【上次你的答案（不是参考答案，禁止不假思索地复读）】", entriesText);
       } else {
@@ -11460,8 +11468,9 @@ ${wordBank}`);
     }
     return options;
   }
-  function containerText(root, limit = 6e3) {
-    return textOf2(root).slice(0, limit);
+  function containerText(root, limit = 0) {
+    const text = textOf2(root);
+    return limit > 0 ? text.slice(0, limit) : text;
   }
   function hasCjk(text) {
     return /[\u4e00-\u9fa5]/.test(text);
@@ -11548,7 +11557,7 @@ ${wordBank}`);
       }
       if (parts.length) break;
     }
-    return cleanText(parts.join("\n")).slice(0, 12e3);
+    return cleanText(parts.join("\n"));
   }
   function decodeAudioName(src) {
     try {
@@ -12444,7 +12453,7 @@ ${letters.map((letter, index) => `${letter}. ${statements[inputs.length + index]
       }
       return {
         number: 0,
-        text: topics.join(" ").slice(0, 1200) || textOf2(container).slice(0, 1200),
+        text: topics.join(" ") || textOf2(container),
         q_type: "DISCUSSION_BOARD" /* DISCUSSION_BOARD */,
         element: container,
         inputs: [textarea],
@@ -13026,7 +13035,7 @@ ${stem}` : stem,
       return {
         number: 0,
         text: `【全文】${material}
-${cleanText(textOf2(container)).slice(0, 1800)}`,
+${cleanText(textOf2(container))}`,
         q_type: "BANKED_CLOZE" /* BANKED_CLOZE */,
         element: container,
         inputs,
@@ -13364,7 +13373,7 @@ ${directions}`.toLowerCase();
       const writing = this._isWritingTextInput(container, directions, material);
       const title = textOf2(container.querySelector(".ques-title, .question-number")) || textOf2(container);
       const fallbackTitle = cleanText(title) || cleanText(directions);
-      const materialSnippet = material.slice(0, 500);
+      const materialSnippet = material;
       const questions = [];
       for (const textarea of textareas) {
         let stem;
@@ -13446,7 +13455,7 @@ ${stem}` : stem : ""
       [...clone.querySelectorAll("input, textarea")].forEach((inp, index) => {
         inp.replaceWith(` 【空${index + 1}】 `);
       });
-      const text = cleanText(textOf2(clone)).slice(0, 6e3);
+      const text = cleanText(textOf2(clone));
       return {
         number: 0,
         text,
@@ -14081,7 +14090,7 @@ ${children}
           classOf2(sibling)
         );
         if (!matchesType && !matchesTag && !matchesClass) break;
-        const text = this.domText(sibling, { limit: 12e3 });
+        const text = this.domText(sibling, { limit: 3e4 });
         if (text) parts.unshift(text);
       }
       for (const title of element.querySelectorAll(
@@ -14097,11 +14106,11 @@ ${children}
       for (const content of element.querySelectorAll(".editor-content")) {
         if (content.closest(QUESTION_NODE_SELECTOR)) continue;
         if (content.closest(GROUP_SELECTOR2) !== element) continue;
-        const text = this.domText(content, { limit: 12e3 });
+        const text = this.domText(content, { limit: 3e4 });
         if (text) parts.push(text);
       }
       const merged = [...new Set(parts.filter(Boolean))].join("\n");
-      return cleanPublishText(merged).slice(0, 12e3);
+      return cleanPublishText(merged).slice(0, 3e4);
     }
     /** 提取填空位 / 下拉触发器自身的作答文本，排除序号角标（如 `(1)`）与内置图标。 */
     _blankOwnText(element) {
@@ -14216,10 +14225,10 @@ ${children}
     /**
      * 题干：`.editor-content`（跳过答案解析、选项与题目噪声）。
      *
-     * C-03：`limit = 0` 表示不截断（翻译/写作长题干）；默认上限提升到 4000。
+     * C-03：默认 `limit = 0` 表示不截断，确保长阅读 / 翻译 / 写作题干完整交给 AI。
      * `skipClass` 用子串匹配（`[class*="..."]`），与 Python `contains(@class, ...)` 一致。
      */
-    stemText(node, skipClass = "", limit = 4e3) {
+    stemText(node, skipClass = "", limit = 0) {
       const candidates = [...node.querySelectorAll(".editor-content")].filter(
         (content) => !content.closest('[class*="q-answer-and-analysis"]') && !content.closest('[class*="options"]') && !content.closest('[class*="answer_option"]') && !content.closest('[class*="strongListView"]') && !content.closest("[data-ipublish-event-type]") && (!skipClass || !content.closest(`[class*="${skipClass}"]`))
       );
@@ -14511,7 +14520,7 @@ ${children}
         }));
         out.push({
           number: 0,
-          text: this.domText(node, true) || this.stemText(node),
+          text: this.domText(node, { numbered: true, limit: 0 }) || this.stemText(node),
           q_type: dropdown ? "DROPDOWN_SELECT" /* DROPDOWN_SELECT */ : "FILL_IN" /* FILL_IN */,
           element: node,
           inputs,
@@ -14553,7 +14562,7 @@ ${children}
           }));
           out.push({
             number: 0,
-            text: this.domText(group.element, true) || this.stemText(group.element),
+            text: this.domText(group.element, { numbered: true, limit: 0 }) || this.stemText(group.element),
             q_type: dropdown ? "DROPDOWN_SELECT" /* DROPDOWN_SELECT */ : "FILL_IN" /* FILL_IN */,
             element: group.element,
             inputs,
@@ -14751,7 +14760,7 @@ ${children}
         if (!rows.length) continue;
         const options = rows.map((row, index) => ({
           letter: String.fromCharCode(65 + index),
-          text: this.domText(row) || textOf3(row),
+          text: this.domText(row, { limit: 0 }) || textOf3(row),
           element: row
         }));
         out.push({
@@ -15674,6 +15683,138 @@ host:${host}
       }
     }
   };
+
+  // userscript/src/browser/attemptReview.ts
+  var RESULT_BLOCK_SELECTOR = [
+    '[class*="q-answer-and-analysis"]',
+    '[class*="answersBlockView"]',
+    '[class*="analysis"]',
+    '[class*="answer-detail"]',
+    '[class*="correct-answer"]',
+    ".answer-content",
+    '[class*="answerResult"]',
+    '[class*="answer-result"]',
+    '[class*="questionResult"]',
+    '[class*="judgeResult"]'
+  ].join(", ");
+  var WRONG_TEXT_RE = /(?:回答|作答|答案|本题|此题|你的答案|你的作答|该题)\s*(?:错误|不正确|不对|有误)|答错|未答对|未回答|未作答|错误答案/;
+  var CORRECT_TEXT_RE = /(?:回答|作答|答案|本题|此题|你的答案|你的作答|该题)\s*(?:正确|完全正确|正确无误)|答对|回答完全正确|答案正确|作答正确/;
+  function cleanText3(value) {
+    return String(value ?? "").replace(/\u00a0/g, " ").replace(/\r\n?/g, "\n").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+  }
+  function collectResultBlocks(root) {
+    if (!root) return [];
+    const all = [...root.querySelectorAll(RESULT_BLOCK_SELECTOR)].filter(
+      (element) => isReallyVisible(element)
+    );
+    return all.filter(
+      (element) => !all.some((other) => other !== element && other.contains(element))
+    );
+  }
+  function classVerdict(element) {
+    const tokens2 = String(element.getAttribute("class") ?? "").split(/\s+/).filter(Boolean);
+    for (const token of tokens2) {
+      if (/wrong|incorrect/i.test(token)) return true;
+      if (/(?:isCorrect|answerCorrect|isRight|answerRight|correctFlag|rightFlag)/i.test(token)) {
+        return false;
+      }
+    }
+    return void 0;
+  }
+  function extractCorrectAnswerFromText(text) {
+    const cleaned = String(text ?? "").replace(
+      /(?:我的答案|你的答案|你的作答|你的回答|学生答案)[\s\S]*?(?=(?:正确答案|参考答案|标准答案|答案解析|整题解析|解析)|$)/g,
+      " "
+    );
+    const match = cleaned.match(
+      /(?:正确答案|参考答案|标准答案)\s*[：:]?\s*([\s\S]{1,240})/
+    );
+    if (!match) return "";
+    let answer = String(match[1]).split(/\n/)[0] ?? "";
+    answer = answer.split(
+      /(?:我的答案|你的答案|你的作答|你的回答|学生答案|答案解析|整题解析|解析|因为|由于|理由|得分)/
+    )[0].trim();
+    answer = answer.replace(/^[：:\s]+/, "").trim();
+    return answer.slice(0, 240);
+  }
+  function normalizeForCompare(value) {
+    let text = String(value ?? "").trim().toLowerCase().replace(/^(?:多选题?|单选题?|判断题?|填空题?|答案|answer)\s*[：:]\s*/i, "");
+    text = text.replace(/\s+/g, "").replace(/[，,。.;；:：、'"“”‘’()（）\[\]【】]/g, "");
+    if (["正确", "对", "true", "t", "√", "✓"].includes(text)) return "t";
+    if (["错误", "错", "false", "f", "×", "✗"].includes(text)) return "f";
+    return text;
+  }
+  function compareAttemptAnswer(attempted, correct) {
+    const left = normalizeForCompare(attempted);
+    const right = normalizeForCompare(correct);
+    if (!left || !right) return void 0;
+    return left === right;
+  }
+  function extractAttemptReview(questionEl, attemptedAnswer, fallbackEl) {
+    const roots = [questionEl, fallbackEl].filter((item) => Boolean(item));
+    if (!roots.length) return {};
+    let wrong;
+    let correctAnswer = "";
+    const resultTexts = [];
+    for (const root of roots) {
+      if (!isReallyVisible(root)) continue;
+      const classTargets = [root, ...root.querySelectorAll("[class]")];
+      for (const element of classTargets) {
+        const verdict = classVerdict(element);
+        if (verdict === true) wrong = true;
+        else if (verdict === false && wrong !== true) wrong = false;
+      }
+      const blocks = collectResultBlocks(root);
+      if (root.matches?.(RESULT_BLOCK_SELECTOR)) blocks.unshift(root);
+      const seen = /* @__PURE__ */ new Set();
+      for (const block of blocks) {
+        if (seen.has(block)) continue;
+        seen.add(block);
+        const text = cleanText3(block.textContent ?? "");
+        if (text) resultTexts.push(text);
+      }
+    }
+    for (const text of resultTexts) {
+      if (WRONG_TEXT_RE.test(text)) {
+        wrong = true;
+      } else if (CORRECT_TEXT_RE.test(text) && wrong !== true) {
+        wrong = false;
+      }
+      if (!correctAnswer) {
+        const found = extractCorrectAnswerFromText(text);
+        if (found) correctAnswer = found;
+      }
+    }
+    if (correctAnswer) {
+      const same = compareAttemptAnswer(attemptedAnswer, correctAnswer);
+      if (same === true) {
+        if (wrong === void 0) wrong = false;
+      } else if (same === false) {
+        wrong = true;
+      }
+    }
+    return {
+      ...wrong !== void 0 ? { wrong } : {},
+      ...correctAnswer ? { correctAnswer } : {}
+    };
+  }
+  function annotateAttemptEntriesFromElements(entries, questionElements, fallbackBlocks = []) {
+    const byId = /* @__PURE__ */ new Map();
+    for (const element of questionElements) {
+      const id = String(element?.getAttribute?.("data-question-id") ?? "").trim();
+      if (id && element && !byId.has(id)) byId.set(id, element);
+    }
+    const usableFallback = fallbackBlocks.length === entries.length ? fallbackBlocks : [];
+    entries.forEach((entry, index) => {
+      const byQuestionId = entry.questionId ? byId.get(entry.questionId) : void 0;
+      const element = byQuestionId ?? questionElements[index] ?? null;
+      const fallback = usableFallback[index] ?? null;
+      if (!element && !fallback) return;
+      const review = extractAttemptReview(element, entry.answer, fallback);
+      if (review.wrong !== void 0) entry.wrong = review.wrong;
+      if (review.correctAnswer) entry.correctAnswer = review.correctAnswer;
+    });
+  }
 
   // userscript/src/solvers/speaking/rolePlay.ts
   var MAX_FIBER_DEPTH = 20;
@@ -21377,10 +21518,21 @@ ${clean.slice(0, MAX_RETRY_FEEDBACK_CHARS)}`;
           label,
           answer: answer.slice(0, 600),
           type: questionTypeName(question),
-          stem: String(question.text ?? "")
+          stem: String(question.text ?? ""),
+          questionId: String(
+            question.question_id ?? ""
+          ).trim() || void 0
         });
       });
       return entries;
+    }
+    /**
+     * 提交后读取批改结果，把「哪题错了 / 哪题对了 / 正确答案」写回 attemptAnswers。
+     * `questionNodes` 与 entries 按顺序对应（v3 的 entries 同时带 questionId，会优先按 id 匹配）。
+     */
+    _annotateReviewEntries(entries, questionNodes2, fallbackBlocks = []) {
+      if (!entries.length) return;
+      annotateAttemptEntriesFromElements(entries, questionNodes2, fallbackBlocks);
     }
     /** `_score_is_abnormal`：按题型选择录音阈值或目标正确率派生阈值。 */
     isScoreAbnormal(score, questionTypes = []) {
@@ -21834,7 +21986,7 @@ ${clean.slice(0, MAX_RETRY_FEEDBACK_CHARS)}`;
               });
               if (!preprocessed) return null;
             }
-            if (!retryHint && !questionRoot.querySelector("textarea.question-textarea-content")) {
+            if (!questionRoot.querySelector("textarea.question-textarea-content")) {
               this._addPageContext(audioRoot ?? questionRoot);
             }
             const aiAnswers = await this._askV2Questions(groupQuestions, doc, options, signal);
@@ -21916,6 +22068,10 @@ ${clean.slice(0, MAX_RETRY_FEEDBACK_CHARS)}`;
           this._log(`题目 ${question.number} 作答失败，保留未完成`, "error");
           return { outcome: "error", reason: `题目 ${question.number} 作答失败` };
         }
+        const pageEntryStart = attemptEntries.length;
+        const pageAnsweredQuestions = textQuestionsToAnswer.filter(
+          (_, index) => Boolean(String(answers[index] ?? "").trim())
+        );
         attemptEntries.push(
           ...this._attemptAnswerEntries(
             textQuestionsToAnswer,
@@ -22132,6 +22288,18 @@ ${clean.slice(0, MAX_RETRY_FEEDBACK_CHARS)}`;
         } else if (selfSubmittingOnly && !needsRecordSubmit && !sawSkippedRecord) {
           this._log("本页录音已逐条上传/评分，无需点击提交");
         }
+        const pageReviewElements = pageAnsweredQuestions.map(
+          (question) => question.element ?? null
+        );
+        this._annotateReviewEntries(
+          attemptEntries.slice(pageEntryStart),
+          pageReviewElements,
+          collectResultBlocks(doc).filter(
+            (block) => !pageReviewElements.some(
+              (element) => element && element.contains(block)
+            )
+          )
+        );
         const nextSubpage = page < maxPages - 1 ? findNextUncompletedCircle() ?? findNextHeaderTab(doc) : null;
         if (nextSubpage) {
           const preClickSignature = generateQuestionsSignature(this.v2Parser.parseAll(doc), doc);
@@ -23550,6 +23718,7 @@ ${q.text}`;
             );
             answers = applied[0];
           }
+          const groupEntryStart = attemptEntries.length;
           attemptGroupOrdinal += 1;
           attemptEntries.push(
             ...this._attemptAnswerEntries(
@@ -23566,6 +23735,7 @@ ${q.text}`;
             return { outcome: "error", reason: "题组作答失败", rejected: sawRejected };
           }
           const autoSubmit = options.autoSubmit ?? this.config.auto_submit !== false;
+          let submittedForReview = false;
           if (autoSubmit && !skippedRecordItems) {
             const dismissed = dismissKnownPopups(doc);
             if (dismissed) this._log("提交前已关闭已知弹窗");
@@ -23612,6 +23782,23 @@ ${q.text}`;
                 const score = readPublishGroupScore(group.element);
                 if (score !== null) this._log(`v3 录音题组评分：${score} 分`);
               }
+            }
+            submittedForReview = true;
+          }
+          if (submittedForReview) {
+            const refreshedGroup = this.v3Parser.collectGroups(doc).find(
+              (candidate) => this.v3Parser.groupKey(candidate.element, candidate.type) === key
+            );
+            if (refreshedGroup) {
+              const reviewNodes = topLevelQuestionNodes(refreshedGroup.element);
+              const looseBlocks = collectResultBlocks(refreshedGroup.element).filter(
+                (block) => !block.closest("[data-question-id]")
+              );
+              this._annotateReviewEntries(
+                attemptEntries.slice(groupEntryStart),
+                reviewNodes,
+                looseBlocks
+              );
             }
           }
           this._processedGroups.add(key);
@@ -24494,6 +24681,16 @@ ${q.text}`;
         if (this._stop(signal)) return false;
         const text = this._quizBodyText(quizDoc);
         if (text.includes("最终得分")) {
+          const reviewGroups = quizParser.collectGroups(quizDoc);
+          const reviewNodes = reviewGroups.flatMap(
+            (group) => topLevelQuestionNodes(group.element)
+          );
+          const looseBlocks = reviewGroups.flatMap(
+            (group) => collectResultBlocks(group.element).filter(
+              (block) => !block.closest("[data-question-id]")
+            )
+          );
+          this._annotateReviewEntries(attemptEntries, reviewNodes, looseBlocks);
           this._log("单元测试提交完成", "success");
           this.lastQuizOutcome = "done";
           return true;
@@ -24506,11 +24703,11 @@ ${q.text}`;
       }
     }
     _buildOralScoopPrompt(question, direction = "") {
-      const text = String(question.text ?? "").trim().slice(0, 900);
+      const text = String(question.text ?? "").trim();
       return [
         "【口语逐句口述】请根据题目中的中文括注/要求，写出一句可以直接朗读的英文。",
         `【题目】${text}`,
-        direction ? `【题目指示】${String(direction).trim().slice(0, 400)}` : "",
+        direction ? `【题目指示】${String(direction).trim()}` : "",
         "【输出要求】只输出英文句子，不要中文、不要引号、不要序号、不要 markdown。",
         "句子要短、口语化，句首大写，结尾带标点。"
       ].filter(Boolean).join("\n");
@@ -25460,7 +25657,7 @@ ${q.text}`;
   }
   function defaultVersion() {
     try {
-      return true ? "1.0.0-scriptcat.4" : "1.0.0-rc.1";
+      return true ? "1.0.0-scriptcat.5" : "1.0.0-rc.1";
     } catch {
       return "1.0.0-rc.1";
     }
@@ -35545,9 +35742,9 @@ button, input, select { font: inherit; color: inherit; }
   // userscript/src/index.ts
   var VERSION = (() => {
     try {
-      return true ? "1.0.0-scriptcat.4" : "1.0.0-scriptcat.4";
+      return true ? "1.0.0-scriptcat.5" : "1.0.0-scriptcat.5";
     } catch {
-      return "1.0.0-scriptcat.4";
+      return "1.0.0-scriptcat.5";
     }
   })();
   bootstrapDocumentStart(getPageWindow());

@@ -423,7 +423,7 @@ export class PromptBuilder {
       `${question.number}. 【段落信息匹配】阅读带字母的段落，判断每条陈述出自哪一段`,
       `   可选段落字母: ${letters.join(' ')}`,
       '   【阅读材料】',
-      String(question.text ?? '').slice(0, 12000),
+      String(question.text ?? ''),
       '',
       '   【陈述】',
     ];
@@ -530,17 +530,14 @@ export class PromptBuilder {
       `${question.number}. 【选词填空】请从以下选项中选择最合适的${phrase ? '短语' : '单词'}填入空白处：`,
       `   可选${phrase ? '短语' : '单词'}: ${(question.banked_options ?? []).join(', ')}`,
     ];
-    let material = '';
-    for (const line of String(question.text ?? '').split(/\r?\n/)) {
-      if (line.startsWith('【全文】')) {
-        material = line.slice('【全文】'.length).trim();
-        break;
-      }
-    }
-    if (material) lines.push(`   全文: ${material.slice(0, 1800)}`);
+    const rawQuestionText = String(question.text ?? '').trim();
+    const material = rawQuestionText.startsWith('【全文】')
+      ? rawQuestionText.slice('【全文】'.length).trim()
+      : '';
+    if (material) lines.push(`   全文: ${material}`);
     lines.push('   注意：题干里的词库一般每个词只能用一次，且必须按语法改变词形。');
     if (String(question.directions ?? '').trim()) {
-      lines.push(`   Directions: ${String(question.directions ?? '').trim().slice(0, 400)}`);
+      lines.push(`   Directions: ${String(question.directions ?? '').trim()}`);
     }
     if (isExpressionBankQuestion(question)) lines.push(...EXPRESSION_BANK_HINTS);
 
@@ -556,8 +553,7 @@ export class PromptBuilder {
 
     (question.banked_blanks ?? []).forEach((blank, index) => {
       const context = String(blank.context ?? '');
-      const clipped = context.length > 400 ? `${context.slice(0, 400)}...` : context;
-      lines.push(`   空${index + 1}: ${clipped.replace(/<[^>]+>/g, '')}`);
+      lines.push(`   空${index + 1}: ${context.replace(/<[^>]+>/g, '')}`);
     });
 
     lines.push('', '   要求：');
@@ -659,11 +655,11 @@ export class PromptBuilder {
       }
     }
     if (contexts.length) {
-      lines.push('   上下文（只给空位附近的一小段）:');
+      lines.push('   上下文（完整给出空位附近句子，便于核对语法与搭配）:');
       for (const { blank, index } of contexts) {
-        let line = `     空${(blank.index ?? index) + 1}: ${String(blank.context ?? '').slice(0, 140)}`;
+        let line = `     空${(blank.index ?? index) + 1}: ${String(blank.context ?? '')}`;
         const right = String(blank.right_context ?? '').trim();
-        if (right) line += `  ___  ${right.slice(0, 80)}`;
+        if (right) line += `  ___  ${right}`;
         lines.push(line);
       }
     }
@@ -711,11 +707,11 @@ export class PromptBuilder {
 
     const lines = [
       classify ? '【口语意图判断】依据指令和题干区分朗读与自主回答。有音频不代表要求跟读。' : '【口语录音题】请直接用英文回答，不要复读题目。',
-      `【题目要求】${String(question.text ?? '').trim().slice(0, 900)}`,
+      `【题目要求】${String(question.text ?? '').trim()}`,
     ];
     const cleanDirections = String(directions ?? '').trim();
     if (cleanDirections && cleanDirections !== String(question.text ?? '')) {
-      lines.push(`【题目指示】${cleanDirections.slice(0, 400)}`);
+      lines.push(`【题目指示】${cleanDirections}`);
     }
     if (this.vocabStore && this.vocabStore.size) {
       lines.push('【本单元 Vocabulary（尽量自然地用上这些表达，不要硬塞）】');
@@ -737,7 +733,7 @@ export class PromptBuilder {
    * 直接要求 60-90 词英文讨论回复，纯文本、无标题/编号/解释。
    */
   private buildDiscussionBoard(question: Question): string[] {
-    const topic = String(question.text ?? '').trim().slice(0, 1200);
+    const topic = String(question.text ?? '').trim();
     return [
       `${question.number}. 【讨论题】${topic}`,
       '   请用英文写一段 60-90 词、观点明确的讨论回复（3 个要点，可举例），',
@@ -784,18 +780,15 @@ export class PromptBuilder {
       `${question.number}. 【选择填空】请从选项中选择合适的词填入空白处：`,
     ];
     if (optionsLine) lines.push(`   可选选项: ${optionsLine}`);
-    const fullTextLine = String(question.text ?? '')
-      .split(/\r?\n/)
-      .find((line) => line.startsWith('【全文】'));
-    const passage = fullTextLine
-      ? fullTextLine.slice('【全文】'.length).trim().slice(0, 6000)
-      : String(question.text ?? '').trim().slice(0, 6000);
+    const rawPassage = String(question.text ?? '').trim();
+    const passage = rawPassage.startsWith('【全文】')
+      ? rawPassage.slice('【全文】'.length).trim()
+      : rawPassage;
     if (passage) lines.push(`   全文: ${passage}`);
     lines.push('');
     blanks.forEach((blank, index) => {
       const context = String(blank.context ?? '');
-      const clipped = context.length > 400 ? `${context.slice(0, 400)}...` : context;
-      lines.push(`   空${index + 1}: ${clipped.replace(/<[^>]+>/g, '')}`);
+      lines.push(`   空${index + 1}: ${context.replace(/<[^>]+>/g, '')}`);
     });
     lines.push('', '要求：按顺序给出答案，格式：1. do 2. make ...', '');
     return lines;

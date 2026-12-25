@@ -471,7 +471,7 @@ export class PublishQuestionParser {
         classOf(sibling),
       );
       if (!matchesType && !matchesTag && !matchesClass) break;
-      const text = this.domText(sibling, { limit: 12000 });
+      const text = this.domText(sibling, { limit: 30000 });
       if (text) parts.unshift(text);
     }
     for (const title of element.querySelectorAll(
@@ -487,11 +487,11 @@ export class PublishQuestionParser {
     for (const content of element.querySelectorAll('.editor-content')) {
       if (content.closest(QUESTION_NODE_SELECTOR)) continue;
       if (content.closest(GROUP_SELECTOR) !== element) continue;
-      const text = this.domText(content, { limit: 12000 });
+      const text = this.domText(content, { limit: 30000 });
       if (text) parts.push(text);
     }
     const merged = [...new Set(parts.filter(Boolean))].join('\n');
-    return cleanPublishText(merged).slice(0, 12000);
+    return cleanPublishText(merged).slice(0, 30000);
   }
 
   /** 提取填空位 / 下拉触发器自身的作答文本，排除序号角标（如 `(1)`）与内置图标。 */
@@ -612,10 +612,10 @@ export class PublishQuestionParser {
   /**
    * 题干：`.editor-content`（跳过答案解析、选项与题目噪声）。
    *
-   * C-03：`limit = 0` 表示不截断（翻译/写作长题干）；默认上限提升到 4000。
+   * C-03：默认 `limit = 0` 表示不截断，确保长阅读 / 翻译 / 写作题干完整交给 AI。
    * `skipClass` 用子串匹配（`[class*="..."]`），与 Python `contains(@class, ...)` 一致。
    */
-  stemText(node: Element, skipClass = '', limit = 4000): string {
+  stemText(node: Element, skipClass = '', limit = 0): string {
     const candidates = [...node.querySelectorAll('.editor-content')].filter(
       (content) =>
         !content.closest('[class*="q-answer-and-analysis"]') &&
@@ -983,7 +983,7 @@ export class PublishQuestionParser {
       }));
       out.push({
         number: 0,
-        text: this.domText(node, true) || this.stemText(node),
+        text: this.domText(node, { numbered: true, limit: 0 }) || this.stemText(node),
         q_type: dropdown ? QuestionType.DROPDOWN_SELECT : QuestionType.FILL_IN,
         element: node,
         inputs,
@@ -1031,7 +1031,9 @@ export class PublishQuestionParser {
         }));
         out.push({
           number: 0,
-          text: this.domText(group.element, true) || this.stemText(group.element),
+          text:
+            this.domText(group.element, { numbered: true, limit: 0 }) ||
+            this.stemText(group.element),
           q_type: dropdown ? QuestionType.DROPDOWN_SELECT : QuestionType.FILL_IN,
           element: group.element,
           inputs,
@@ -1259,7 +1261,7 @@ export class PublishQuestionParser {
       if (!rows.length) continue;
       const options: OptionItem[] = rows.map((row, index) => ({
         letter: String.fromCharCode(65 + index),
-        text: this.domText(row) || textOf(row),
+        text: this.domText(row, { limit: 0 }) || textOf(row),
         element: row,
       }));
       out.push({
