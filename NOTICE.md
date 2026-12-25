@@ -1,14 +1,19 @@
-# 来源与改动说明
+# 来源声明与上游署名
+
+> **U校园智能助手（ScriptCat 向导版）是基于开源项目 UnipusAI-Helper 改造的衍生作品，不是从零原创。**
+> 视频/音频处理、题型解析与作答执行、course-v2/v3 播放器适配、悬浮工作台与大部分测试均来自上游；本仓库只在此基础上做了向导、重做反馈、逐题批改、完整题干、得分识别、防风控等待、自动复核等改造。
 
 ## 上游项目
 
 - 项目：**UnipusAI-Helper**（U校园 AI 版自动化学习辅助工具）
 - 仓库：<https://github.com/YSJohnson/UnipusAI-Helper>
 - 作者：YSJohnson 及上游贡献者
+- 贡献者列表：<https://github.com/YSJohnson/UnipusAI-Helper/graphs/contributors>
+- 上游许可与发布：<https://github.com/YSJohnson/UnipusAI-Helper/blob/main/LICENSE>
 - 取用版本：`main` 分支，提交 `d9206164d31f94c47d36874fbf39b06a6193959d`（2026-12-21），对应已发布版本 `userscript-v1.0.0-rc.1`
 - 许可证：**GNU Affero General Public License v3.0 or later**（AGPL-3.0-or-later），完整文本见本目录 `LICENSE`
 
-本目录中的 `userscript/src`（除新增的 `setupWizard.ts` 及 `index.ts` 的小幅接入外）、`userscript/tests`（除新增的 `setupWizard.test.ts` 及 `bundle_smoke.test.ts` 的菜单数量更新外）、`CHANGELOG.md` 等来自上述上游项目。上游项目的版权归其作者所有。
+本目录中的 `userscript/src`（除下述新增/修改文件外）、`userscript/tests`（除新增测试与少量更新外）、`CHANGELOG.md`、`website/public/favicon.svg` 等来自上述上游项目。上游项目的版权归其作者及贡献者所有。
 
 ## 本版本新增 / 修改
 

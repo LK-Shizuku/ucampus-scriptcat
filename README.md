@@ -1,9 +1,17 @@
 # U校园智能助手 · ScriptCat 向导版
 
+> [!IMPORTANT]
+> **来源声明：本项目不是从零原创，而是基于开源项目 [YSJohnson/UnipusAI-Helper](https://github.com/YSJohnson/UnipusAI-Helper) 的 userscript 版改造。**
+>
+> - **原作者**：YSJohnson 及 UnipusAI-Helper 的上游贡献者
+> - **上游仓库**：<https://github.com/YSJohnson/UnipusAI-Helper>
+> - **取用版本**：`main` 分支提交 `d9206164d31f94c47d36874fbf39b06a6193959d`（对应 `userscript-v1.0.0-rc.1`，2026-12-21）
+> - **上游许可证**：AGPL-3.0-or-later（完整文本见 [LICENSE](LICENSE)）
+> - **本仓库的改动**：首次配置向导、低分重做反馈、逐题批改结果读取、完整题干修复、得分口径修复、防风控等待、AI 自动复核等；视频播放、题型解析与填写、播放器适配、悬浮工作台等主体实现来自上游。
+> - 详细来源与逐项改动见 [NOTICE.md](NOTICE.md)；上游项目版权归其原作者所有。
+
 一个可以直接导入 **脚本猫（ScriptCat）** 的 U 校园学习脚本：  
 **第一次使用先弹窗填 AI 接口和 Token → 自动播放课程视频 → AI 做题并自动填写提交 → 低分重做时把上次答案反馈给 AI 纠错**。
-
-> 本项目基于开源项目 [UnipusAI-Helper](https://github.com/YSJohnson/UnipusAI-Helper)（AGPL-3.0-or-later）的 userscript 版改造，补上了“首次使用配置向导”和更适合脚本猫的默认设置。完整署名见 [NOTICE.md](NOTICE.md)。
 
 ![首次配置向导预览](docs/setup-wizard.png)
 

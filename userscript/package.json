@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "description": "U校园智能助手（ScriptCat 向导版）— 首次配置向导 + 视频/答题自动化，基于 UnipusAI-Helper userscript",
+  "license": "AGPL-3.0-or-later",
+  "author": "Based on UnipusAI-Helper by YSJohnson and contributors; ScriptCat wizard modifications",
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
