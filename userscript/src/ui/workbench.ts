@@ -128,7 +128,7 @@ export interface WorkbenchUIOptions {
 export const PANEL_STORAGE_KEY = 'unipus.panel.v1';
 export const PANEL_HOST_ID = 'unipus-ai-helper-host';
 /** 仓库地址（标题旁的 GitHub 图标指向这里）。 */
-export const REPO_URL = 'https://github.com/YSJohnson/UnipusAI-Helper';
+export const REPO_URL = 'https://github.com/LK-Shizuku/ucampus-scriptcat';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** GitHub Octocat 官方 mark（16×16 viewBox，`currentColor` 填充）。 */
@@ -682,7 +682,7 @@ export class WorkbenchUI {
 
     const panel = this._el('section', 'uph-panel');
     panel.setAttribute('role', 'region');
-    panel.setAttribute('aria-label', 'UnipusAI-Helper 工作台');
+    panel.setAttribute('aria-label', 'U校园智能助手工作台');
 
     panel.appendChild(this._buildHeader());
     panel.appendChild(this._buildBody());
@@ -711,7 +711,7 @@ export class WorkbenchUI {
 
     const brand = this._el('div', 'uph-brand');
     brand.appendChild(this._brandIcon());
-    this._brandTitle = this._el('span', 'uph-brand-title', 'UnipusAI-Helper');
+    this._brandTitle = this._el('span', 'uph-brand-title', 'U校园智能助手');
     brand.appendChild(this._brandTitle);
     this._versionBadge = this._el('span', 'uph-version-badge', '');
     this._versionBadge.dataset.role = 'version-badge';
@@ -2230,8 +2230,8 @@ export class WorkbenchUI {
         this._versionBadge.hidden = !version;
       }
       this._brandTitle.title = version
-        ? `UnipusAI-Helper v${version}`
-        : 'UnipusAI-Helper';
+        ? `U校园智能助手 v${version}`
+        : 'U校园智能助手';
     }
   }
 

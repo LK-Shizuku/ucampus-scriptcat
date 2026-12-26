@@ -22,14 +22,16 @@ function buildBanner() {
     [
       '// ==UserScript==',
       '// @name         U校园智能助手（ScriptCat 向导版）',
+      // @namespace 保留上游标识：它是脚本管理器识别同一脚本、保留旧配置/Token 的存储键；
+      // 用户可见的 GitHub 入口（homepageURL/supportURL/工作台徽标）全部指向本仓库。
       '// @namespace    https://github.com/YSJohnson/UnipusAI-Helper#scriptcat-wizard',
       `// @version      ${appVersion}`,
       '// @description  U校园学习助手（ScriptCat 向导版）：首次弹窗配置 AI Token 与 U校园登录态；自动播放课程视频、AI 生成答案并自动填写提交，支持 course-v2/v3、全题型、悬浮工作台与学习进度。',
       '// @author       YSJohnson 等（UnipusAI-Helper）；ScriptCat 向导化改造',
       '// @license      AGPL-3.0-or-later',
       `// @icon         ${appIconDataUri}`,
-      '// @homepageURL  https://github.com/YSJohnson/UnipusAI-Helper',
-      '// @supportURL   https://github.com/YSJohnson/UnipusAI-Helper/issues',
+      '// @homepageURL  https://github.com/LK-Shizuku/ucampus-scriptcat',
+      '// @supportURL   https://github.com/LK-Shizuku/ucampus-scriptcat/issues',
       '// @match        https://unipus.cn/*',
       '// @match        https://ucloud.unipus.cn/*',
       '// @match        https://ucontent.unipus.cn/*',

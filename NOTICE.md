@@ -40,6 +40,11 @@
     - 默认 `temperature` 从 0.3 调整为 0.1，并对旧配置做一次性迁移（仅迁移仍为 0.3 的配置）；
     - 首次向导与工作台「更多模型参数」新增「AI 自动复核」开关；
     - 新增 `tests/aiReview.test.ts` 覆盖复核成功、关闭、异常回退与温度迁移。
+16. **修复脚本内 GitHub 入口（v1.0.0-scriptcat.7）**：
+    - `scripts/build.mjs`：`@homepageURL` / `@supportURL` 从上游仓库改为本仓库 `https://github.com/LK-Shizuku/ucampus-scriptcat`；
+    - `src/ui/workbench.ts`：工作台标题旁的 GitHub 徽标 `REPO_URL` 指向本仓库，品牌标题由 `UnipusAI-Helper` 改为 `U校园智能助手`；
+    - `scripts/extract-release-notes.mjs` 的仓库地址同步改为本仓库；
+    - `@namespace` 继续保留上游标识，避免已安装用户脚本管理器的配置 / Token 存储键变化导致丢失；`@author`、`@license` 与 README / NOTICE 继续保留上游署名。
 
 ## 许可证与源码
 

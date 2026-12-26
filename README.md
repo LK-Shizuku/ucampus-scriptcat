@@ -9,6 +9,7 @@
 > - **上游许可证**：AGPL-3.0-or-later（完整文本见 [LICENSE](LICENSE)）
 > - **本仓库的改动**：首次配置向导、低分重做反馈、逐题批改结果读取、完整题干修复、得分口径修复、防风控等待、AI 自动复核等；视频播放、题型解析与填写、播放器适配、悬浮工作台等主体实现来自上游。
 > - 详细来源与逐项改动见 [NOTICE.md](NOTICE.md)；上游项目版权归其原作者所有。
+> - 脚本内用户可见的 GitHub 入口（`@homepageURL`、`@supportURL`、工作台标题旁的 GitHub 徽标）指向本仓库 [LK-Shizuku/ucampus-scriptcat](https://github.com/LK-Shizuku/ucampus-scriptcat)；`@namespace` 保留上游标识仅用于升级时保留旧配置与 Token，`@author` 与 `@license` 保留上游署名。
 
 一个可以直接导入 **脚本猫（ScriptCat）** 的 U 校园学习脚本：  
 **第一次使用先弹窗填 AI 接口和 Token → 自动播放课程视频 → AI 做题并自动填写提交 → 低分重做时把上次答案反馈给 AI 纠错**。

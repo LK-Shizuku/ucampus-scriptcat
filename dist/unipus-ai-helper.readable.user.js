@@ -1,13 +1,13 @@
 // ==UserScript==
 // @name         U校园智能助手（ScriptCat 向导版）
 // @namespace    https://github.com/YSJohnson/UnipusAI-Helper#scriptcat-wizard
-// @version      1.0.0-scriptcat.6
+// @version      1.0.0-scriptcat.7
 // @description  U校园学习助手（ScriptCat 向导版）：首次弹窗配置 AI Token 与 U校园登录态；自动播放课程视频、AI 生成答案并自动填写提交，支持 course-v2/v3、全题型、悬浮工作台与学习进度。
 // @author       YSJohnson 等（UnipusAI-Helper）；ScriptCat 向导化改造
 // @license      AGPL-3.0-or-later
 // @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgZmlsbD0ibm9uZSI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJiZyIgeDE9IjgiIHkxPSIyIiB4Mj0iNTYiIHkyPSI2MiIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPjxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMxRjI5MzciLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMwOTBEMTYiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0idXJsKCNiZykiLz48cmVjdCB4PSIwLjc1IiB5PSIwLjc1IiB3aWR0aD0iNjIuNSIgaGVpZ2h0PSI2Mi41IiByeD0iMTUuMjUiIHN0cm9rZT0icmdiYSgyNTUsMjU1LDI1NSwwLjE2KSIgc3Ryb2tlLXdpZHRoPSIxLjUiLz48cGF0aCBkPSJNMTYgMTkuNVYzNS41QzE2IDQyLjQwMzYgMjEuNTk2NCA0OCAyOC41IDQ4QzMzLjYgNDggMzcuOSA0NC44IDM5LjggNDAuMkw0OS41IDE5LjUiIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLXdpZHRoPSI3LjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjMxIiBjeT0iMjEiIHI9IjQuNiIgZmlsbD0iIzM4QkRGOCIvPjwvc3ZnPg==
-// @homepageURL  https://github.com/YSJohnson/UnipusAI-Helper
-// @supportURL   https://github.com/YSJohnson/UnipusAI-Helper/issues
+// @homepageURL  https://github.com/LK-Shizuku/ucampus-scriptcat
+// @supportURL   https://github.com/LK-Shizuku/ucampus-scriptcat/issues
 // @match        https://unipus.cn/*
 // @match        https://ucloud.unipus.cn/*
 // @match        https://ucontent.unipus.cn/*
@@ -25726,7 +25726,7 @@ ${q.text}`;
   }
   function defaultVersion() {
     try {
-      return true ? "1.0.0-scriptcat.6" : "1.0.0-rc.1";
+      return true ? "1.0.0-scriptcat.7" : "1.0.0-rc.1";
     } catch {
       return "1.0.0-rc.1";
     }
@@ -32662,7 +32662,7 @@ button, input, select { font: inherit; color: inherit; }
   }
   var PANEL_STORAGE_KEY = "unipus.panel.v1";
   var PANEL_HOST_ID = "unipus-ai-helper-host";
-  var REPO_URL = "https://github.com/YSJohnson/UnipusAI-Helper";
+  var REPO_URL = "https://github.com/LK-Shizuku/ucampus-scriptcat";
   var SVG_NS = "http://www.w3.org/2000/svg";
   var GITHUB_ICON_PATH = "M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.012 8.012 0 0 0 16 8c0-4.42-3.58-8-8-8Z";
   var PANEL_EXPANDED_WIDTH = 410;
@@ -33108,7 +33108,7 @@ button, input, select { font: inherit; color: inherit; }
       shadow.appendChild(style);
       const panel = this._el("section", "uph-panel");
       panel.setAttribute("role", "region");
-      panel.setAttribute("aria-label", "UnipusAI-Helper 工作台");
+      panel.setAttribute("aria-label", "U校园智能助手工作台");
       panel.appendChild(this._buildHeader());
       panel.appendChild(this._buildBody());
       const toast = this._el("div", "uph-toast");
@@ -33130,7 +33130,7 @@ button, input, select { font: inherit; color: inherit; }
       header.dataset.role = "drag-handle";
       const brand = this._el("div", "uph-brand");
       brand.appendChild(this._brandIcon());
-      this._brandTitle = this._el("span", "uph-brand-title", "UnipusAI-Helper");
+      this._brandTitle = this._el("span", "uph-brand-title", "U校园智能助手");
       brand.appendChild(this._brandTitle);
       this._versionBadge = this._el("span", "uph-version-badge", "");
       this._versionBadge.dataset.role = "version-badge";
@@ -34444,7 +34444,7 @@ button, input, select { font: inherit; color: inherit; }
           this._versionBadge.textContent = version ? "v" + version : "";
           this._versionBadge.hidden = !version;
         }
-        this._brandTitle.title = version ? `UnipusAI-Helper v${version}` : "UnipusAI-Helper";
+        this._brandTitle.title = version ? `U校园智能助手 v${version}` : "U校园智能助手";
       }
     }
     _renderActions(snapshot) {
@@ -35835,9 +35835,9 @@ button, input, select { font: inherit; color: inherit; }
   // userscript/src/index.ts
   var VERSION = (() => {
     try {
-      return true ? "1.0.0-scriptcat.6" : "1.0.0-scriptcat.6";
+      return true ? "1.0.0-scriptcat.7" : "1.0.0-scriptcat.7";
     } catch {
-      return "1.0.0-scriptcat.6";
+      return "1.0.0-scriptcat.7";
     }
   })();
   bootstrapDocumentStart(getPageWindow());

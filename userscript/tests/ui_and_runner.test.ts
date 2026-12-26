@@ -1092,14 +1092,14 @@ describe('WorkbenchUI', () => {
     expect(shadow.querySelector('.uph-brand-sub')).toBeNull();
     expect(shadow.querySelector('.uph-brand-text')).toBeNull();
     const title = shadow.querySelector<HTMLElement>('.uph-brand-title')!;
-    expect(title.textContent).toBe('UnipusAI-Helper');
+    expect(title.textContent).toBe('U校园智能助手');
     expect(title.parentElement).toBe(brand);
     const link = shadow.querySelector<HTMLAnchorElement>('[data-role="repo-link"]')!;
     expect(link).toBeTruthy();
     expect(link.tagName).toBe('A');
     expect(link.parentElement).toBe(brand);
     expect(link.getAttribute('href')).toBe(
-      'https://github.com/YSJohnson/UnipusAI-Helper',
+      'https://github.com/LK-Shizuku/ucampus-scriptcat',
     );
     expect(link.target).toBe('_blank');
     expect(link.rel).toBe('noopener noreferrer');
