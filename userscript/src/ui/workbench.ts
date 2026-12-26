@@ -811,7 +811,7 @@ export class WorkbenchUI {
     return svg;
   }
 
-  /** 顶部品牌 Squircle：黑曜石圆角底 + 纯白一笔 U✓ + 冰蓝点（B4）。 */
+  /** 顶部品牌图标：蓝紫渐变圆角底 + 白色 U + 金色星芒。 */
   private _brandIcon(): HTMLElement {
     const badge = this._el('span', 'uph-brand-icon');
     badge.dataset.role = 'brand-icon';
@@ -822,11 +822,18 @@ export class WorkbenchUI {
           [
             'path',
             {
-              d: 'M5.5 7v6.2a4.8 4.8 0 0 0 4.8 4.8c2 0 3.7-1.2 4.4-3l3.8-8',
+              d: 'M5.8 6.4v5.8c0 3.3 2.2 5.6 5 5.6s5-2.3 5-5.6V6.4',
               'stroke-width': '2.8',
             },
           ],
-          ['circle', { cx: '11.4', cy: '7.6', r: '1.8', fill: '#38BDF8', stroke: 'none' }],
+          [
+            'path',
+            {
+              d: 'M18.7 3.7 19.7 6.2 22.2 7.1 19.7 8.1 18.7 10.6 17.8 8.1 15.2 7.1 17.8 6.2Z',
+              fill: '#FFD86B',
+              stroke: 'none',
+            },
+          ],
         ],
         '',
         15,

@@ -785,6 +785,7 @@
   var SETUP_DONE_VALUE = { done: true, version: 1 };
   var SETUP_DONE_LOCAL_KEY = "unipus.scriptcat.setup.done";
   var SETUP_DONE_COOKIE = "unipus_scriptcat_setup_done";
+  var WIZARD_LOGO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><defs><linearGradient id="ucs-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#4F8BFF"/><stop offset="52%" stop-color="#6C5CE7"/><stop offset="100%" stop-color="#B45CFF"/></linearGradient><linearGradient id="ucs-shine" x1="10" y1="8" x2="36" y2="33" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28"/><stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient></defs><rect width="64" height="64" rx="17" fill="url(#ucs-bg)"/><circle cx="20" cy="15" r="17" fill="url(#ucs-shine)"/><path d="M15.5 17V32.5C15.5 41.3 21.3 47.5 28.8 47.5C36.3 47.5 42.1 41.3 42.1 32.5V17" stroke="#FFFFFF" stroke-width="7.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M49.8 9.8L52.5 16.3L59 19L52.5 21.7L49.8 28.2L47.1 21.7L40.6 19L47.1 16.3Z" fill="#FFD86B"/><circle cx="50" cy="19" r="1.7" fill="#FFFFFF" fill-opacity="0.9"/></svg>';
   var AI_PROVIDER_PRESETS = [
     { id: "deepseek", label: "DeepSeek", baseUrl: "https://api.deepseek.com/v1", model: "deepseek-chat" },
     {
@@ -1115,7 +1116,10 @@
     _buildHeader() {
       const doc = this._doc;
       const header = createEl(doc, "header", "ucs-head");
-      const logo = createEl(doc, "div", "ucs-logo", "U");
+      const logo = createEl(doc, "div", "ucs-logo", "");
+      logo.style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(WIZARD_LOGO_SVG)}")`;
+      logo.style.backgroundSize = "100% 100%";
+      logo.style.backgroundRepeat = "no-repeat";
       logo.setAttribute("aria-hidden", "true");
       const heading = createEl(doc, "div", "ucs-heading");
       heading.appendChild(createEl(doc, "div", "ucs-eyebrow", "U \u6821\u56ED \xB7 ScriptCat \u667A\u80FD\u52A9\u624B"));

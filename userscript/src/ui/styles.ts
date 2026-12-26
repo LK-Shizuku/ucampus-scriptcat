@@ -175,7 +175,7 @@ export const WORKBENCH_STYLES = String.raw`
   overflow: hidden;
 }
 
-/* 品牌 Squircle：20×20 黑曜石渐变 + 纯白一笔 U✓ + 冰蓝点 */
+/* 品牌图标：20×20 蓝紫渐变 + 白色 U + 金色星芒 */
 .uph-brand-icon {
   display: inline-flex;
   align-items: center;
@@ -184,11 +184,11 @@ export const WORKBENCH_STYLES = String.raw`
   width: 20px;
   height: 20px;
   border-radius: 6px;
-  background: linear-gradient(145deg, #1f2937, #090d16);
+  background: linear-gradient(145deg, #4f8bff 0%, #6c5ce7 52%, #b45cff 100%);
   color: #ffffff;
   box-shadow:
-    0 1px 3px rgba(9, 13, 22, 0.36),
-    0 0 0 0.5px rgba(255, 255, 255, 0.14) inset;
+    0 1px 3px rgba(36, 56, 130, 0.32),
+    0 0 0 0.5px rgba(255, 255, 255, 0.2) inset;
 }
 
 .uph-brand-icon svg {

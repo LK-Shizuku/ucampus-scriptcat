@@ -1,11 +1,11 @@
 // ==UserScript==
 // @name         U校园智能助手（ScriptCat 向导版）
 // @namespace    https://github.com/YSJohnson/UnipusAI-Helper#scriptcat-wizard
-// @version      1.0.0-scriptcat.8
+// @version      1.0.0-scriptcat.9
 // @description  U校园学习助手（ScriptCat 向导版）：首次弹窗配置 AI Token 与 U校园登录态；自动播放课程视频、AI 生成答案并自动填写提交，支持 course-v2/v3、全题型、悬浮工作台与学习进度。
 // @author       YSJohnson 等（UnipusAI-Helper）；ScriptCat 向导化改造
 // @license      AGPL-3.0-or-later
-// @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgZmlsbD0ibm9uZSI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJiZyIgeDE9IjgiIHkxPSIyIiB4Mj0iNTYiIHkyPSI2MiIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPjxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMxRjI5MzciLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMwOTBEMTYiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0idXJsKCNiZykiLz48cmVjdCB4PSIwLjc1IiB5PSIwLjc1IiB3aWR0aD0iNjIuNSIgaGVpZ2h0PSI2Mi41IiByeD0iMTUuMjUiIHN0cm9rZT0icmdiYSgyNTUsMjU1LDI1NSwwLjE2KSIgc3Ryb2tlLXdpZHRoPSIxLjUiLz48cGF0aCBkPSJNMTYgMTkuNVYzNS41QzE2IDQyLjQwMzYgMjEuNTk2NCA0OCAyOC41IDQ4QzMzLjYgNDggMzcuOSA0NC44IDM5LjggNDAuMkw0OS41IDE5LjUiIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLXdpZHRoPSI3LjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjMxIiBjeT0iMjEiIHI9IjQuNiIgZmlsbD0iIzM4QkRGOCIvPjwvc3ZnPg==
+// @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgZmlsbD0ibm9uZSI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJ1Y3MtYmciIHgxPSI2IiB5MT0iNCIgeDI9IjU4IiB5Mj0iNjAiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj48c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjNEY4QkZGIi8+PHN0b3Agb2Zmc2V0PSI1MiUiIHN0b3AtY29sb3I9IiM2QzVDRTciLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiNCNDVDRkYiLz48L2xpbmVhckdyYWRpZW50PjxsaW5lYXJHcmFkaWVudCBpZD0idWNzLXNoaW5lIiB4MT0iMTAiIHkxPSI4IiB4Mj0iMzYiIHkyPSIzMyIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPjxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiNGRkZGRkYiIHN0b3Atb3BhY2l0eT0iMC4yOCIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iI0ZGRkZGRiIgc3RvcC1vcGFjaXR5PSIwIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTciIGZpbGw9InVybCgjdWNzLWJnKSIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMTUiIHI9IjE3IiBmaWxsPSJ1cmwoI3Vjcy1zaGluZSkiLz48cGF0aCBkPSJNMTUuNSAxN1YzMi41QzE1LjUgNDEuMyAyMS4zIDQ3LjUgMjguOCA0Ny41QzM2LjMgNDcuNSA0Mi4xIDQxLjMgNDIuMSAzMi41VjE3IiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iNy40IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNNDkuOCA5LjhMNTIuNSAxNi4zTDU5IDE5TDUyLjUgMjEuN0w0OS44IDI4LjJMNDcuMSAyMS43TDQwLjYgMTlMNDcuMSAxNi4zWiIgZmlsbD0iI0ZGRDg2QiIvPjxjaXJjbGUgY3g9IjUwIiBjeT0iMTkiIHI9IjEuNyIgZmlsbD0iI0ZGRkZGRiIgZmlsbC1vcGFjaXR5PSIwLjkiLz48L3N2Zz4=
 // @homepageURL  https://github.com/LK-Shizuku/ucampus-scriptcat
 // @supportURL   https://github.com/LK-Shizuku/ucampus-scriptcat/issues
 // @match        https://unipus.cn/*
@@ -25977,7 +25977,7 @@ ${q.text}`;
   }
   function defaultVersion() {
     try {
-      return true ? "1.0.0-scriptcat.8" : "1.0.0-rc.1";
+      return true ? "1.0.0-scriptcat.9" : "1.0.0-rc.1";
     } catch {
       return "1.0.0-rc.1";
     }
@@ -29395,6 +29395,7 @@ ${q.text}`;
   var SETUP_DONE_VALUE = { done: true, version: 1 };
   var SETUP_DONE_LOCAL_KEY = "unipus.scriptcat.setup.done";
   var SETUP_DONE_COOKIE = "unipus_scriptcat_setup_done";
+  var WIZARD_LOGO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><defs><linearGradient id="ucs-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#4F8BFF"/><stop offset="52%" stop-color="#6C5CE7"/><stop offset="100%" stop-color="#B45CFF"/></linearGradient><linearGradient id="ucs-shine" x1="10" y1="8" x2="36" y2="33" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28"/><stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient></defs><rect width="64" height="64" rx="17" fill="url(#ucs-bg)"/><circle cx="20" cy="15" r="17" fill="url(#ucs-shine)"/><path d="M15.5 17V32.5C15.5 41.3 21.3 47.5 28.8 47.5C36.3 47.5 42.1 41.3 42.1 32.5V17" stroke="#FFFFFF" stroke-width="7.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M49.8 9.8L52.5 16.3L59 19L52.5 21.7L49.8 28.2L47.1 21.7L40.6 19L47.1 16.3Z" fill="#FFD86B"/><circle cx="50" cy="19" r="1.7" fill="#FFFFFF" fill-opacity="0.9"/></svg>';
   var AI_PROVIDER_PRESETS = [
     { id: "deepseek", label: "DeepSeek", baseUrl: "https://api.deepseek.com/v1", model: "deepseek-chat" },
     {
@@ -29725,7 +29726,10 @@ ${q.text}`;
     _buildHeader() {
       const doc = this._doc;
       const header = createEl(doc, "header", "ucs-head");
-      const logo = createEl(doc, "div", "ucs-logo", "U");
+      const logo = createEl(doc, "div", "ucs-logo", "");
+      logo.style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(WIZARD_LOGO_SVG)}")`;
+      logo.style.backgroundSize = "100% 100%";
+      logo.style.backgroundRepeat = "no-repeat";
       logo.setAttribute("aria-hidden", "true");
       const heading = createEl(doc, "div", "ucs-heading");
       heading.appendChild(createEl(doc, "div", "ucs-eyebrow", "U 校园 · ScriptCat 智能助手"));
@@ -30773,7 +30777,7 @@ button, input, select { font: inherit; color: inherit; }
   overflow: hidden;
 }
 
-/* 品牌 Squircle：20×20 黑曜石渐变 + 纯白一笔 U✓ + 冰蓝点 */
+/* 品牌图标：20×20 蓝紫渐变 + 白色 U + 金色星芒 */
 .uph-brand-icon {
   display: inline-flex;
   align-items: center;
@@ -30782,11 +30786,11 @@ button, input, select { font: inherit; color: inherit; }
   width: 20px;
   height: 20px;
   border-radius: 6px;
-  background: linear-gradient(145deg, #1f2937, #090d16);
+  background: linear-gradient(145deg, #4f8bff 0%, #6c5ce7 52%, #b45cff 100%);
   color: #ffffff;
   box-shadow:
-    0 1px 3px rgba(9, 13, 22, 0.36),
-    0 0 0 0.5px rgba(255, 255, 255, 0.14) inset;
+    0 1px 3px rgba(36, 56, 130, 0.32),
+    0 0 0 0.5px rgba(255, 255, 255, 0.2) inset;
 }
 
 .uph-brand-icon svg {
@@ -33477,7 +33481,7 @@ button, input, select { font: inherit; color: inherit; }
       }
       return svg;
     }
-    /** 顶部品牌 Squircle：黑曜石圆角底 + 纯白一笔 U✓ + 冰蓝点（B4）。 */
+    /** 顶部品牌图标：蓝紫渐变圆角底 + 白色 U + 金色星芒。 */
     _brandIcon() {
       const badge = this._el("span", "uph-brand-icon");
       badge.dataset.role = "brand-icon";
@@ -33488,11 +33492,18 @@ button, input, select { font: inherit; color: inherit; }
             [
               "path",
               {
-                d: "M5.5 7v6.2a4.8 4.8 0 0 0 4.8 4.8c2 0 3.7-1.2 4.4-3l3.8-8",
+                d: "M5.8 6.4v5.8c0 3.3 2.2 5.6 5 5.6s5-2.3 5-5.6V6.4",
                 "stroke-width": "2.8"
               }
             ],
-            ["circle", { cx: "11.4", cy: "7.6", r: "1.8", fill: "#38BDF8", stroke: "none" }]
+            [
+              "path",
+              {
+                d: "M18.7 3.7 19.7 6.2 22.2 7.1 19.7 8.1 18.7 10.6 17.8 8.1 15.2 7.1 17.8 6.2Z",
+                fill: "#FFD86B",
+                stroke: "none"
+              }
+            ]
           ],
           "",
           15
@@ -36093,9 +36104,9 @@ button, input, select { font: inherit; color: inherit; }
   // userscript/src/index.ts
   var VERSION = (() => {
     try {
-      return true ? "1.0.0-scriptcat.8" : "1.0.0-scriptcat.8";
+      return true ? "1.0.0-scriptcat.9" : "1.0.0-scriptcat.9";
     } catch {
-      return "1.0.0-scriptcat.8";
+      return "1.0.0-scriptcat.9";
     }
   })();
   bootstrapDocumentStart(getPageWindow());

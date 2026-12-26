@@ -50,6 +50,10 @@
     - `engine/runner.ts`：v3 批量范围改用 `captureTask`，并放宽任务名校验以兼容标题包含任务名的情况；
     - `solvers/orchestrator.ts`：新增任务范围内折叠板块/分板块的递归展开（支持未挂载内容、`collapsible-block`、父容器 `height:0 + overflow:hidden` 裁剪、嵌套分板块），滚动触发懒加载并补充新材料上下文；
     - 新增 `captureTask` 与多板块/嵌套分板块回归测试。
+18. **新图标（v1.0.0-scriptcat.9）**：
+    - 重绘 `website/public/favicon.svg` 与博客项目页 `logo.svg`：蓝紫渐变圆角底 + 白色 U + 金色星芒；
+    - 脚本 `@icon` 随构建更新，脚本猫/篡改猴中的图标同步更换；
+    - 工作台品牌图标与首次配置向导左上角 logo 改为同一新图标。
 
 ## 许可证与源码
 
