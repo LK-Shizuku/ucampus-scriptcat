@@ -1521,6 +1521,59 @@ describe('navigator submit safety', () => {
     expect(scope.select(doc, [g1, g2])).toEqual([g1]);
   });
 
+  it('PublishTaskScope.captureTask expands a section/block anchor to the whole task', () => {
+    const { doc } = createWindow(
+      `<div class="editor-content">
+        <h1 data-lexical-node-type="heading" data-lexical-node-anchor="task-a" id="task-a">Task A</h1>
+        <div id="g1" data-ipublish-question-group-type="single_choice_group"></div>
+        <h2 data-lexical-node-type="heading" data-lexical-node-anchor="sec-a" id="sec-a">Section A</h2>
+        <div id="b-sec-a" data-lexical-node-type="question-block" data-lexical-node-anchor="b-sec-a" data-ipublish-question-group-type="single_choice_group"></div>
+        <h3 data-lexical-node-type="heading" data-lexical-node-anchor="sub-a1" id="sub-a1">Sub A1</h3>
+        <div id="g3" data-ipublish-question-group-type="single_choice_group"></div>
+        <h2 data-lexical-node-type="heading" data-lexical-node-anchor="sec-b" id="sec-b">Section B</h2>
+        <div id="g4" data-ipublish-question-group-type="single_choice_group"></div>
+        <h1 data-lexical-node-type="heading" data-lexical-node-anchor="task-b" id="task-b">Task B</h1>
+        <div id="g5" data-ipublish-question-group-type="single_choice_group"></div>
+      </div>`,
+      'https://ucontent.unipus.cn/publishpc_default/pc.html#/course-v3:abc',
+    );
+    const groups = ['g1', 'b-sec-a', 'g3', 'g4', 'g5'].map(
+      (id) => doc.getElementById(id) as Element,
+    );
+    const fromSection = PublishTaskScope.captureTask(doc, 'sec-a', 'Task A');
+    expect(fromSection.startAnchor).toBe('task-a');
+    expect(fromSection.endAnchor).toBe('task-b');
+    expect(fromSection.blockOnly).toBe(false);
+    expect(fromSection.select(doc, groups)).toEqual(groups.slice(0, 4));
+
+    // iframe 锚点落在第一个题块时，也要按扫描任务名扩到完整任务，覆盖后续板块/分板块
+    const fromBlock = PublishTaskScope.captureTask(doc, 'b-sec-a', 'Task A');
+    expect(fromBlock.startAnchor).toBe('task-a');
+    expect(fromBlock.endAnchor).toBe('task-b');
+    expect(fromBlock.blockOnly).toBe(false);
+    expect(fromBlock.select(doc, groups)).toEqual(groups.slice(0, 4));
+  });
+
+  it('PublishTaskScope treats data-lexical heading divs as heading anchors', () => {
+    const { doc } = createWindow(
+      `<div class="editor-content">
+        <div data-lexical-node-type="heading" aria-level="1" data-lexical-node-anchor="task-1" id="task-1">Task 1</div>
+        <div data-ipublish-question-group-type="single_choice_group" id="g1"></div>
+        <div data-lexical-node-type="heading" aria-level="2" data-lexical-node-anchor="sec-1" id="sec-1">Section 1</div>
+        <div data-ipublish-question-group-type="single_choice_group" id="g2"></div>
+        <div data-lexical-node-type="heading" aria-level="1" data-lexical-node-anchor="task-2" id="task-2">Task 2</div>
+        <div data-ipublish-question-group-type="single_choice_group" id="g3"></div>
+      </div>`,
+    );
+    const scope = PublishTaskScope.capture(doc, 'task-1');
+    const groups = ['g1', 'g2', 'g3'].map(
+      (id) => doc.getElementById(id) as Element,
+    );
+    expect(scope.startAnchor).toBe('task-1');
+    expect(scope.endAnchor).toBe('task-2');
+    expect(scope.select(doc, groups)).toEqual(groups.slice(0, 2));
+  });
+
   it('PublishTaskScope.select dynamically recomputes upper bound when next sibling heading is lazy-mounted', () => {
     const { doc } = createWindow(
       `<div class="editor-content">

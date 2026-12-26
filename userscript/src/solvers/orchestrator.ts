@@ -2540,6 +2540,226 @@ export class TaskOrchestrator {
     }
   }
 
+  /** 当前任务范围内、且不在题组内部的板块标题/折叠头（用于发现懒加载与折叠板块）。 */
+  private _scopedSectionMarkers(doc: Document, scope: PublishTaskScope): Element[] {
+    const all = [
+      ...doc.querySelectorAll(
+        'h1,h2,h3,h4,h5,h6,' +
+          '[data-lexical-node-type="heading"],' +
+          '[data-lexical-node-type="collapsible-head"],' +
+          'details > summary',
+      ),
+    ].filter((element) => !element.closest('[data-ipublish-question-group-type]'));
+    const selected = scope.select(
+      doc,
+      all.map((element) => ({ element })),
+    );
+    if (selected === null) return [];
+    return selected.map((entry) => entry.element);
+  }
+
+  private _sectionMarkerKeys(elements: readonly Element[]): string[] {
+    const seen = new Map<string, number>();
+    return elements.map((element) => {
+      let base =
+        element.id ||
+        element.getAttribute('data-lexical-node-anchor') ||
+        '';
+      if (!base) {
+        const text = String(element.textContent ?? '')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 80);
+        base = `${element.tagName}|${text}`;
+      }
+      const count = seen.get(base) ?? 0;
+      seen.set(base, count + 1);
+      return `${base}#${count}`;
+    });
+  }
+
+  private _collapsibleContentFor(head: Element): Element | null {
+    if (head.tagName.toLowerCase() === 'summary') {
+      return head.closest('details') ?? head.parentElement;
+    }
+    let sibling = head.nextElementSibling;
+    while (sibling) {
+      if (sibling.matches('[data-lexical-node-type="collapsible-content"]')) {
+        return sibling;
+      }
+      if (
+        sibling.matches(
+          '[data-lexical-node-type="collapsible-head"], [data-lexical-node-type="collapsible-block"], [data-lexical-node-type="collapsible-container"], details',
+        )
+      ) {
+        break;
+      }
+      sibling = sibling.nextElementSibling;
+    }
+    const container =
+      head.closest(
+        '[data-lexical-node-type="collapsible-block"], [data-lexical-node-type="collapsible-container"]',
+      ) ?? head.parentElement;
+    if (!container) return null;
+    for (const child of [...container.children]) {
+      if (child.matches('[data-lexical-node-type="collapsible-content"]')) {
+        return child;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * 判断一个折叠板块是否处于收起状态。
+   *
+   * 兼容以下实际形态：
+   * - content 的 hidden / display:none / visibility:hidden；
+   * - content 被父容器以 height:0 + overflow:hidden 裁剪（getClientRects 仍非空）；
+   * - 折叠时 content 根本没有渲染（只剩 collapsible-head）；
+   * - aria-expanded / details[open] / class 状态。
+   */
+  private _isCollapsedSection(
+    head: Element,
+    content: Element | null,
+    win: Window | null,
+  ): boolean {
+    if (head.tagName.toLowerCase() === 'summary') {
+      const details = head.closest('details');
+      return details ? !details.open : false;
+    }
+    const container = head.closest(
+      '[data-lexical-node-type="collapsible-block"], [data-lexical-node-type="collapsible-container"]',
+    );
+    const aria =
+      head.getAttribute('aria-expanded') ??
+      container?.getAttribute('aria-expanded') ??
+      null;
+    if (aria === 'true') return false;
+    if (aria === 'false') return true;
+    const cls = `${head.getAttribute('class') ?? ''} ${
+      container?.getAttribute('class') ?? ''
+    }`.toLowerCase();
+    if (/collapsed|is-collapsed|is-closed|folded/.test(cls)) return true;
+    if (/(^|[\s_-])(open|expanded|is-open|is-expanded)([\s_-]|$)/.test(cls)) return false;
+    if (!content) return true;
+    if (content.hasAttribute('hidden')) return true;
+    const html = content as HTMLElement;
+    if (
+      html.style?.display === 'none' ||
+      html.style?.visibility === 'hidden' ||
+      html.style?.contentVisibility === 'hidden'
+    ) {
+      return true;
+    }
+    if (!isReallyVisible(content, win)) return true;
+    // 父容器用 height:0 + overflow:hidden 裁剪时，content 自身的 getClientRects 仍可能非空；
+    // JSDOM 没有真实布局，这里同时检查内联高度，真实浏览器则由下方布局测量兜底。
+    const containerHtml = container as HTMLElement | null;
+    if (containerHtml) {
+      const inlineHeight = String(containerHtml.style?.height ?? '').trim().toLowerCase();
+      const inlineOverflow = String(
+        containerHtml.style?.overflow ||
+          containerHtml.style?.overflowY ||
+          '',
+      ).toLowerCase();
+      if (
+        containerHtml.hidden === true ||
+        (/^0(?:px|%|em|rem|vh|vw)?$/.test(inlineHeight) &&
+          /hidden|clip/.test(inlineOverflow))
+      ) {
+        return true;
+      }
+    }
+    if (isLayoutAvailable(win)) {
+      try {
+        const rect = content.getBoundingClientRect();
+        if (rect.height <= 1 || rect.width <= 1) return true;
+        let node: Element | null = content.parentElement;
+        while (node) {
+          const style = win?.getComputedStyle(node);
+          if (
+            style &&
+            /(auto|scroll|hidden|clip)/.test(`${style.overflowY} ${style.overflowX}`)
+          ) {
+            const box = node.getBoundingClientRect();
+            if (box.height <= 1 || box.width <= 1) return true;
+          }
+          if (node === container || node === content.ownerDocument?.body) break;
+          node = node.parentElement;
+        }
+      } catch {
+        // 忽略布局测量失败
+      }
+    }
+    const hasContent = Boolean(
+      content.querySelector(
+        '[data-ipublish-question-group-type], img, video, audio, iframe, svg',
+      ) || String(content.textContent ?? '').trim(),
+    );
+    if (!hasContent) return true;
+    return false;
+  }
+
+  /**
+   * 展开当前任务范围内的全部折叠板块，包括折叠板块里再嵌套的分板块。
+   * 折叠时内容可能尚未挂载，所以不能只依赖「已经收集到的题组」的祖先链。
+   */
+  private async _revealTaskSections(
+    doc: Document,
+    scope: PublishTaskScope,
+    signal?: AbortSignal,
+  ): Promise<number> {
+    const win = doc.defaultView ?? this._win;
+    const layout = isLayoutAvailable(win);
+    const clicked = new Set<string>();
+    const scrolled = new Set<string>();
+    let totalClicked = 0;
+    const maxPasses = 4;
+    for (let pass = 0; pass < maxPasses; pass += 1) {
+      if (this._stop(signal)) break;
+      if (layout) {
+        const markers = this._scopedSectionMarkers(doc, scope);
+        const keys = this._sectionMarkerKeys(markers);
+        for (let i = 0; i < markers.length; i += 1) {
+          if (this._stop(signal)) break;
+          if (scrolled.has(keys[i])) continue;
+          scrolled.add(keys[i]);
+          try {
+            markers[i].scrollIntoView?.({ block: 'center', behavior: 'auto' });
+          } catch {
+            // 忽略滚动失败
+          }
+          await this.sleepFn(80);
+        }
+      }
+      const heads = this._scopedSectionMarkers(doc, scope).filter((element) =>
+        element.matches(
+          '[data-lexical-node-type="collapsible-head"], details > summary',
+        ),
+      );
+      const keys = this._sectionMarkerKeys(heads);
+      let clickedThisPass = 0;
+      for (let i = 0; i < heads.length; i += 1) {
+        if (this._stop(signal)) break;
+        if (clicked.has(keys[i])) continue;
+        const head = heads[i];
+        const content = this._collapsibleContentFor(head);
+        if (!this._isCollapsedSection(head, content, win)) continue;
+        safeClick(head, win);
+        clicked.add(keys[i]);
+        clickedThisPass += 1;
+        totalClicked += 1;
+        await this.sleepFn(120);
+      }
+      if (!layout && clickedThisPass === 0) break;
+      if (clickedThisPass === 0 && pass > 0) break;
+      if (clickedThisPass > 0 || pass === 0) {
+        await this.sleepFn(layout ? 160 : 40);
+      }
+    }
+    return totalClicked;
+  }
+
   /** 拉取纯文本资源（例如视频内置 `.vtt`/`.srt` 字幕），优先走 GM 跨域请求。 */
   private async _loadTextUrl(url: string): Promise<string> {
     if (this._fetchText) {
@@ -3078,6 +3298,13 @@ export class TaskOrchestrator {
     this._processedGroups.clear();
     this._playedMediaElements.clear();
     this._transcribedMediaUrls.clear();
+    const expandedSections = await this._revealTaskSections(doc, scope, signal);
+    if (expandedSections > 0) {
+      this._log(
+        `检测到折叠板块/分板块，已自动展开 ${expandedSections} 个`,
+        'info',
+      );
+    }
     const groupRenderTimeoutMs = Math.max(
       0,
       options.groupRenderTimeoutMs ?? (isLayoutAvailable(doc.defaultView) ? 3000 : 0),
@@ -3162,6 +3389,13 @@ export class TaskOrchestrator {
       const currentGroups = this.v3Parser.collectGroups(doc);
       const selected = scope.select<PublishGroupRef>(doc, currentGroups);
       if (selected === null) return { outcome: 'error', reason: '任务范围越界' };
+      // 后续折叠板块/分板块展开后才挂载的阅读材料也要补进 AI 上下文
+      const freshPassages = this.v3Parser.collectPassages(
+        selected.filter((group) => group.kind !== 'skip'),
+      );
+      for (const passage of freshPassages) {
+        this.aiClient?.addPassageIfNew?.(passage);
+      }
       let answerIndex = -1;
       let pending = 0;
       let madeProgress = false;
@@ -3607,6 +3841,13 @@ export class TaskOrchestrator {
       }
 
       if (pending === 0) {
+        // 有些板块/分板块是折叠的，题组在展开前根本不在 DOM 中；
+        // 每轮处理完现有题组后再展开一次，直到没有新的折叠板块出现。
+        const lateExpanded = await this._revealTaskSections(doc, scope, signal);
+        if (lateExpanded > 0) {
+          this._log(`补充展开折叠板块/分板块 ${lateExpanded} 个，继续扫描题组`, 'info');
+          idleReveals = 0;
+        }
         // 作用域被滚动出视口后题组会整个消失：先滚回任务起始锚点再重扫
         if (selected.length === 0 && idleReveals === 0 && scope.startAnchor) {
           const anchorElement = this._findScopeAnchor(doc, scope.startAnchor);

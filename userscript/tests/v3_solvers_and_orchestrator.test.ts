@@ -346,6 +346,146 @@ describe('PublishQuestionParser', () => {
   });
 });
 
+describe('v3 多板块与嵌套分板块', () => {
+  it('自动展开折叠板块和嵌套分板块，并处理全部挂载出来的题组', async () => {
+    const choiceHtml = (groupId: string, questionId: string) => `
+      <div data-ipublish-question-group-type="single_choice_group" id="${groupId}">
+        <div data-question-id="${questionId}" data-ipublish-question-type="single_choice">
+          <div class="editor-content">Pick one</div>
+          <div data-option-value="A" class="answer_option">Alpha</div>
+          <div data-option-value="B" class="answer_option">Beta</div>
+        </div>
+      </div>`;
+    const { win, doc } = createWindow(`
+      <div class="editor-content">
+        <h1 data-lexical-node-type="heading" data-lexical-node-anchor="task-a" id="task-a">Task A</h1>
+        <div data-lexical-node-type="collapsible-block">
+          <div data-lexical-node-type="collapsible-head" id="board-1">板块一</div>
+          <div data-lexical-node-type="collapsible-content" id="board-1-content" style="display:none"></div>
+        </div>
+        <h1 data-lexical-node-type="heading" data-lexical-node-anchor="task-b" id="task-b">Task B</h1>
+        <div id="g-other" data-ipublish-question-group-type="single_choice_group">
+          <div data-question-id="q-other" data-ipublish-question-type="single_choice">
+            <div class="editor-content">Other task, do not touch</div>
+          </div>
+        </div>
+      </div>
+    `);
+    let boardOneOpened = false;
+    doc.getElementById('board-1')!.addEventListener('click', () => {
+      if (boardOneOpened) return;
+      boardOneOpened = true;
+      const content = doc.getElementById('board-1-content') as HTMLElement;
+      content.style.display = 'block';
+      content.innerHTML = `
+        ${choiceHtml('g1', 'q1')}
+        <div data-lexical-node-type="collapsible-block">
+          <div data-lexical-node-type="collapsible-head" id="board-1-1">板块一的分板块</div>
+          <div data-lexical-node-type="collapsible-content" id="board-1-1-content" style="display:none"></div>
+        </div>`;
+      const subHead = doc.getElementById('board-1-1')!;
+      let subOpened = false;
+      subHead.addEventListener('click', () => {
+        if (subOpened) return;
+        subOpened = true;
+        const subContent = doc.getElementById('board-1-1-content') as HTMLElement;
+        subContent.style.display = 'block';
+        subContent.innerHTML = choiceHtml('g2', 'q2');
+      });
+    });
+
+    const executed: string[] = [];
+    const orchestrator = new TaskOrchestrator({
+      config: config(),
+      win,
+      doc,
+      aiClient: { enabled: true, ask: async () => 'A' },
+      answerProvider: null,
+      v3Executor: {
+        revealGroup: async () => 0,
+        executeGroup: async (group: PublishGroupRef) => {
+          executed.push(group.element.id);
+          return true;
+        },
+      } as never,
+      sleepFn: async () => undefined,
+      now: () => Date.now(),
+    });
+    const result = await orchestrator.solveV3InDocument({
+      doc,
+      win,
+      scope: PublishTaskScope.capture(doc, 'task-a'),
+      autoSubmit: false,
+    });
+    expect(result.outcome).toBe('done');
+    expect(executed).toEqual(['g1', 'g2']);
+    expect(result.groups).toBe(2);
+    expect(boardOneOpened).toBe(true);
+    expect(doc.getElementById('g-other')).toBeTruthy();
+  });
+
+  it('展开被父容器 height:0 裁剪的折叠板块', async () => {
+    const { win, doc } = createWindow(`
+      <div class="editor-content">
+        <h1 data-lexical-node-type="heading" data-lexical-node-anchor="task-a" id="task-a">Task A</h1>
+        <div data-lexical-node-type="collapsible-block" id="board-container">
+          <div data-lexical-node-type="collapsible-head" id="board-head">Board</div>
+          <div data-lexical-node-type="collapsible-content" id="board-content">
+            <div data-ipublish-question-group-type="single_choice_group" id="g1">
+              <div data-question-id="q1" data-ipublish-question-type="single_choice">
+                <div class="editor-content">Pick one</div>
+                <div data-option-value="A" class="answer_option">Alpha</div>
+                <div data-option-value="B" class="answer_option">Beta</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `);
+    const container = doc.getElementById('board-container') as HTMLElement;
+    // 模拟父容器裁剪：getComputedStyle 是 hidden+height 0，而 content 自身没有 hidden 属性
+    container.style.overflow = 'hidden';
+    container.style.height = '0px';
+    Object.defineProperty(container, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => ({ top: 0, bottom: 0, left: 0, right: 100, width: 100, height: 0 }),
+    });
+    Object.defineProperty(container, 'scrollIntoView', { value: () => undefined });
+    let clicked = 0;
+    doc.getElementById('board-head')!.addEventListener('click', () => {
+      clicked += 1;
+      container.style.height = 'auto';
+      container.style.overflow = 'visible';
+    });
+    const executed: string[] = [];
+    const orchestrator = new TaskOrchestrator({
+      config: config(),
+      win,
+      doc,
+      aiClient: { enabled: true, ask: async () => 'A' },
+      answerProvider: null,
+      v3Executor: {
+        revealGroup: async () => 0,
+        executeGroup: async (group: PublishGroupRef) => {
+          executed.push(group.element.id);
+          return true;
+        },
+      } as never,
+      sleepFn: async () => undefined,
+      now: () => Date.now(),
+    });
+    const result = await orchestrator.solveV3InDocument({
+      doc,
+      win,
+      scope: PublishTaskScope.capture(doc, 'task-a'),
+      autoSubmit: false,
+    });
+    expect(result.outcome).toBe('done');
+    expect(clicked).toBe(1);
+    expect(executed).toEqual(['g1']);
+  });
+});
+
 // --------------------------------------------------------------------------- //
 // 作答
 // --------------------------------------------------------------------------- //

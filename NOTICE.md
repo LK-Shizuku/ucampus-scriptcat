@@ -45,6 +45,11 @@
     - `src/ui/workbench.ts`：工作台标题旁的 GitHub 徽标 `REPO_URL` 指向本仓库，品牌标题由 `UnipusAI-Helper` 改为 `U校园智能助手`；
     - `scripts/extract-release-notes.mjs` 的仓库地址同步改为本仓库；
     - `@namespace` 继续保留上游标识，避免已安装用户脚本管理器的配置 / Token 存储键变化导致丢失；`@author`、`@license` 与 README / NOTICE 继续保留上游署名。
+17. **v3 多板块与嵌套分板块（v1.0.0-scriptcat.8）**：
+    - `browser/navigator.ts`：`PublishTaskScope.captureTask` 会用扫描到的任务名在锚点前找回真正的任务标题并重建范围，覆盖同一任务下的多个板块；支持 `div[data-lexical-node-type="heading"]` 标题；
+    - `engine/runner.ts`：v3 批量范围改用 `captureTask`，并放宽任务名校验以兼容标题包含任务名的情况；
+    - `solvers/orchestrator.ts`：新增任务范围内折叠板块/分板块的递归展开（支持未挂载内容、`collapsible-block`、父容器 `height:0 + overflow:hidden` 裁剪、嵌套分板块），滚动触发懒加载并补充新材料上下文；
+    - 新增 `captureTask` 与多板块/嵌套分板块回归测试。
 
 ## 许可证与源码
 

@@ -635,12 +635,22 @@ function captureAnchorTaskScope(
   doc: Document,
   plan: ScopePlan,
 ): PublishTaskScope {
-  const scope = PublishTaskScope.capture(doc, plan.anchor || undefined);
+  // iframe 的锚点有时指向任务里的第一个板块/题块；优先用扫描到的任务名找回
+  // 真正的任务标题，让范围覆盖该任务下的全部板块与嵌套分板块。
+  const scope = PublishTaskScope.captureTask(
+    doc,
+    plan.anchor || undefined,
+    plan.taskName,
+  );
   if (plan.anchor && !scope.startAnchor) {
     throw new Error('新版任务没有明确的正文锚点');
   }
   if (plan.taskName && scope.title) {
-    if (normalizeTaskTitle(plan.taskName) !== normalizeTaskTitle(scope.title)) {
+    const wanted = normalizeTaskTitle(plan.taskName);
+    const got = normalizeTaskTitle(scope.title);
+    const matches =
+      wanted === got || got.includes(wanted) || wanted.includes(got);
+    if (!matches) {
       throw new Error(`打开的任务“${scope.title}”与勾选的“${plan.taskName}”不一致`);
     }
   }

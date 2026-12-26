@@ -1225,7 +1225,7 @@ export function generateContentHash(
 const DOCUMENT_POSITION_FOLLOWING = 0x04;
 const QUESTION_BLOCK_SELECTOR = '[data-lexical-node-type="question-block"]';
 const GROUP_SELECTOR = '[data-ipublish-question-group-type]';
-const HEADING_SELECTOR = 'h1,h2,h3,h4,h5,h6';
+const HEADING_SELECTOR = 'h1,h2,h3,h4,h5,h6,[data-lexical-node-type="heading"]';
 
 export interface PublishGroupLike {
   element: Element;
@@ -1277,7 +1277,25 @@ function groupElement(group: Element | PublishGroupLike): Element {
 
 function headingLevel(element: Element): number {
   const match = /^H([1-6])$/i.exec(element.tagName);
-  return match ? Number(match[1]) : 0;
+  if (match) return Number(match[1]);
+  if ((element.getAttribute('data-lexical-node-type') ?? '').trim().toLowerCase() === 'heading') {
+    const explicit = Number(
+      element.getAttribute('aria-level') ||
+        element.getAttribute('data-level') ||
+        element.getAttribute('data-lexical-level') ||
+        0,
+    );
+    if (Number.isFinite(explicit) && explicit >= 1 && explicit <= 6) return Math.trunc(explicit);
+    return 2;
+  }
+  return 0;
+}
+
+function normalizeScopeTitle(text: string): string {
+  return String(text ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLocaleLowerCase('en-US');
 }
 
 function textOf(element: Element): string {
@@ -1293,6 +1311,36 @@ export class PublishTaskScope {
   endAnchor: string;
   title: string;
   blockOnly: boolean;
+
+  /** 以标题元素构建任务范围：到下一个同级或更高级标题为止。 */
+  private static _fromHeading(
+    target: Document,
+    start: Element,
+    url: string,
+  ): PublishTaskScope {
+    const rank = headingLevel(start);
+    if (!rank) throw new Error('当前任务锚点不是可识别的章节标题或题块');
+    const root = start.closest('.editor-content') ?? target.body;
+    const headings = root ? [...root.querySelectorAll(HEADING_SELECTOR)] : [];
+    const end = headings.find(
+      (heading) =>
+        heading !== start &&
+        !heading.closest(GROUP_SELECTOR) &&
+        headingLevel(heading) > 0 &&
+        headingLevel(heading) <= rank &&
+        following(start, heading),
+    );
+    const endAnchor = end ? anchorOf(end) : '';
+    if (end && !endAnchor) throw new Error('下一任务标题缺少定位锚点');
+    const startAnchor = anchorOf(start);
+    if (!startAnchor) throw new Error('当前任务标题缺少定位锚点');
+    return new PublishTaskScope({
+      documentUrl: url,
+      startAnchor,
+      endAnchor,
+      title: textOf(start),
+    });
+  }
 
   constructor(init: Partial<PublishTaskScope> = {}) {
     this.documentUrl = String(init.documentUrl ?? '');
@@ -1408,7 +1456,7 @@ export class PublishTaskScope {
     const start = findAnchor(target, rawAnchor);
     if (!start) throw new Error(`找不到当前任务正文锚点: ${rawAnchor}`);
     const title = textOf(start);
-    if (!/^H[1-6]$/i.test(start.tagName)) {
+    if (!headingLevel(start)) {
       if (start.matches(`${QUESTION_BLOCK_SELECTOR}, ${GROUP_SELECTOR}`)) {
         return new PublishTaskScope({
           documentUrl: url,
@@ -1420,23 +1468,57 @@ export class PublishTaskScope {
       throw new Error('当前任务锚点不是可识别的章节标题或题块');
     }
 
-    const root = start.closest('.editor-content') ?? target.body;
-    const rank = headingLevel(start);
-    const headings = root ? [...root.querySelectorAll(HEADING_SELECTOR)] : [];
-    const end = headings.find(
+    return PublishTaskScope._fromHeading(target, start, url);
+  }
+
+  /**
+   * 按扫描到的任务名定位真正的任务标题。
+   *
+   * 实际页面里 iframe 锚点有时落在任务内的第一个板块/题块上；仅按该锚点的标题
+   * 建范围会只处理第一个板块。这里在锚点之前查找与任务名匹配的标题（优先最近的
+   * 一个），确认锚点落在它的范围内后用完整任务标题重建范围，从而覆盖同一任务下
+   * 的多个板块和嵌套分板块。
+   */
+  static captureTask(
+    doc?: Document | null,
+    anchor?: string,
+    taskName?: string,
+  ): PublishTaskScope {
+    const target = resolveDocument(doc);
+    if (!target) throw new Error('无法读取当前任务范围');
+    const base = PublishTaskScope.capture(target, anchor);
+    const wanted = normalizeScopeTitle(taskName ?? '');
+    if (!wanted || !base.startAnchor) return base;
+    const anchorEl = findAnchor(target, base.startAnchor);
+    if (!anchorEl) return base;
+    const root = anchorEl.closest('.editor-content') ?? target.body;
+    if (!root) return base;
+    const headings = [...root.querySelectorAll(HEADING_SELECTOR)].filter(
       (heading) =>
+        headingLevel(heading) > 0 &&
         !heading.closest(GROUP_SELECTOR) &&
-        headingLevel(heading) <= rank &&
-        following(start, heading),
+        Boolean(anchorOf(heading)),
     );
-    const endAnchor = end ? anchorOf(end) : '';
-    if (end && !endAnchor) throw new Error('下一任务标题缺少定位锚点');
-    return new PublishTaskScope({
-      documentUrl: url,
-      startAnchor: rawAnchor,
-      endAnchor,
-      title,
+    const matches = headings.filter((heading) => {
+      const text = normalizeScopeTitle(textOf(heading));
+      if (!text) return false;
+      return text === wanted || text.includes(wanted) || wanted.includes(text);
     });
+    if (!matches.length) return base;
+    const preceding = matches.filter(
+      (heading) => heading === anchorEl || following(heading, anchorEl),
+    );
+    const chosen = preceding.length ? preceding[preceding.length - 1] : matches[0];
+    if (chosen === anchorEl && !base.blockOnly) return base;
+    let candidate: PublishTaskScope;
+    try {
+      candidate = PublishTaskScope._fromHeading(target, chosen, base.documentUrl);
+    } catch {
+      return base;
+    }
+    const probe = candidate.select(target, [{ element: anchorEl }]);
+    if (!probe || !probe.length) return base;
+    return candidate;
   }
 
   captureVisible(doc?: Document | null): PublishTaskScope {
@@ -1463,7 +1545,7 @@ export class PublishTaskScope {
     let end = this.endAnchor ? findAnchor(target, this.endAnchor) : null;
     if ((this.startAnchor && !start) || (this.endAnchor && !end)) return null;
     // 若捕获范围时下一同级/上级标题尚未懒加载（endAnchor 为空），选择时动态补算上界，防止跨节越界
-    if (!end && start && !this.blockOnly && /^H[1-6]$/i.test(start.tagName)) {
+    if (!end && start && !this.blockOnly && headingLevel(start) > 0) {
       const root = start.closest('.editor-content') ?? target.body ?? target;
       const rank = headingLevel(start);
       end =
@@ -1496,4 +1578,3 @@ export class PublishTaskScope {
     return out;
   }
 }
-
